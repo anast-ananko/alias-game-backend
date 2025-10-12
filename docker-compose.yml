@@ -1,0 +1,27 @@
+services:
+  mongo:
+    image: mongo:7
+    ports: ["27017:27017"]
+    volumes: [ "mongodb:/data/db" ]
+
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
+
+  api:
+    build: .
+    environment:
+      NODE_ENV: development
+      MONGO_URI: mongodb://mongo:27017/alias
+      JWT_SECRET: super-secret-change-me
+      PORT: "3000"
+      # optional redis for socket.io scaling later
+      REDIS_URL: redis://redis:6379
+    ports: ["3000:3000"]
+    depends_on:
+      - mongo
+      - redis
+    command: npm run start:dev
+
+volumes:
+  mongodb: {}

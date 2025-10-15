@@ -1,12 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
-import { AuthModule } from './auth/auth.module';
-import { UsersModule } from './users/users.module';
-import { LobbyModule } from './lobby/lobby.module';
-import { GameModule } from './game/game.module';
-import { ChatModule } from './chat/chat.module';
-import { WordsModule } from './words/words.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { UsersModule } from './modules/users/users.module';
+import { LobbyModule } from './modules/lobby/lobby.module';
+import { GameModule } from './modules/game/game.module';
+import { ChatModule } from './modules/chat/chat.module';
+import { WordsModule } from './modules/words/words.module';
 
 @Module({
   imports: [

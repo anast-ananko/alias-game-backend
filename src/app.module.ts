@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
+
+import { envValidationSchema, appConfig } from './infra/config';
+
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { LobbyModule } from './modules/lobby/lobby.module';
@@ -10,10 +13,20 @@ import { WordsModule } from './modules/words/words.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
-    MongooseModule.forRoot(
-      process.env.MONGO_URI || 'mongodb://localhost:27017/alias',
-    ),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      load: [appConfig],
+      validationSchema: envValidationSchema,
+    }),
+
+    MongooseModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        uri: config.get<string>('app.mongoUri', { infer: true }),
+        // dbName: config.get<string>('MONGO_DB_NAME'), // only if not in URI
+      }),
+    }),
+
     AuthModule,
     UsersModule,
     LobbyModule,

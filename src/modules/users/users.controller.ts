@@ -1,42 +1,22 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Patch,
-  Param,
-  Delete,
-} from '@nestjs/common';
+import { Controller } from '@nestjs/common';
 import { UsersService } from './users.service';
-import { CreateUserDto } from './dto/create-user.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
+// import { JwtAuthGuard } from '@/shared/guards/jwt-auth.guard';
+// import { RolesGuard } from '@/shared/guards/roles.guard';
+// import { Roles } from '@/shared/decorators/roles.decorator';
+// import { CurrentUser } from '@/shared/decorators/current-user.decorator';
+// import { UpdateProfileDto } from './dto/update-user.dto';
+// import { ChangeRoleDto } from './dto/change-role.dto';
 
-@Controller('users')
+@Controller()
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(private readonly users: UsersService) {}
 
-  @Post()
-  create(@Body() createUserDto: CreateUserDto) {
-    return this.usersService.create(createUserDto);
-  }
+  // Me (USER CRUD)
+  // 1. GET users/me
+  // 2. PATCH users/me (updateMe)
 
-  @Get()
-  findAll() {
-    return this.usersService.findAll();
-  }
-
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.usersService.findOne(+id);
-  }
-
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
-    return this.usersService.update(+id, updateUserDto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.usersService.remove(+id);
-  }
+  // Admin endpoints (ADMIN CRUD)
+  // 1. admin/users (list())
+  // 2. admin/users/:id/role (changeRole())
+  // 3. admin/users/:id (delete())
 }

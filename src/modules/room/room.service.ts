@@ -1,38 +1,30 @@
-import {
-  Injectable,
-  NotFoundException,
-  BadRequestException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 
-import { Lobby } from './schemas/lobby.schema';
-import { CreateLobbyDto } from './dto/create-room.dto';
+import { Room } from '../../infra/database/schemas/room.schema';
+import { CreateRoomDto } from './dto/create-room.dto';
 
 @Injectable()
-export class LobbyService {
-  constructor(@InjectModel(Lobby.name) private lobbyModel: Model<Lobby>) {}
+export class RoomService {
+  constructor(@InjectModel(Room.name) private roomModel: Model<Room>) {}
 
-  async createLobby(createLobbyDto: CreateLobbyDto): Promise<Lobby> {
-    const lobby = new this.lobbyModel(createLobbyDto);
-    return lobby.save();
+  async createRoom(createRoomDto: CreateRoomDto): Promise<Room> {
+    const room = new this.roomModel(createRoomDto);
+    return room.save();
+  }
+  async getAllRooms(): Promise<Room[]> {
+    return this.roomModel.find().exec();
   }
 
-  async getAllLobbies(): Promise<Lobby[]> {
-    return this.lobbyModel.find().populate(['players', 'teams']).exec();
+  async getRoomById(id: string): Promise<Room> {
+    const room = await this.roomModel.findById(id).exec();
+    if (!room) throw new NotFoundException(`Room with id ${id} not found`);
+    return room;
   }
 
-  async getLobbyById(id: string): Promise<Lobby> {
-    const lobby = await this.lobbyModel
-      .findById(id)
-      .populate(['players', 'teams'])
-      .exec();
-    if (!lobby) throw new NotFoundException(`Lobby with id ${id} not found`);
-    return lobby;
-  }
-
-  async deleteLobby(id: string): Promise<void> {
-    const lobby = await this.lobbyModel.findByIdAndDelete(id).exec();
-    if (!lobby) throw new NotFoundException(`Lobby with id ${id} not found`);
+  async deleteRoom(id: string): Promise<void> {
+    const result = await this.roomModel.findByIdAndDelete(id).exec();
+    if (!result) throw new NotFoundException(`Room with id ${id} not found`);
   }
 }

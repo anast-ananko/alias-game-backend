@@ -6,53 +6,48 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Post,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 
-import { LobbyService } from './room.service';
-import { Lobby } from './schemas/lobby.schema';
-import { CreateLobbyDto } from './dto/create-room.dto';
+import { RoomService } from './room.service';
+import { Room } from '../../infra/database/schemas/room.schema';
+import { CreateRoomDto } from './dto/create-room.dto';
 
-@ApiTags('Lobby')
-@Controller('lobby')
-export class LobbyController {
-  constructor(private readonly lobbyService: LobbyService) {}
+@ApiTags('Room')
+@Controller('rooms')
+export class RoomController {
+  constructor(private readonly roomService: RoomService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Create a new lobby' })
+  @ApiOperation({ summary: 'Create a new room' })
   @ApiResponse({
     status: 201,
-    description: 'Lobby created successfully',
-    type: Lobby,
+    description: 'Room created successfully',
+    type: Room,
   })
-  create(@Body() createLobbyDto: CreateLobbyDto) {
-    return this.lobbyService.createLobby(createLobbyDto);
+  create(@Body() createRoomDto: CreateRoomDto) {
+    return this.roomService.createRoom(createRoomDto);
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all active lobbies' })
-  @ApiResponse({
-    status: 200,
-    description: 'List of all lobbies',
-    type: [Lobby],
-  })
+  @ApiOperation({ summary: 'Get all rooms' })
+  @ApiResponse({ status: 200, description: 'List of all rooms', type: [Room] })
   findAll() {
-    return this.lobbyService.getAllLobbies();
+    return this.roomService.getAllRooms();
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get lobby details by ID' })
-  @ApiResponse({ status: 200, description: 'Lobby details', type: Lobby })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.lobbyService.getLobbyById(id);
+  @ApiOperation({ summary: 'Get room by ID' })
+  @ApiResponse({ status: 200, description: 'Room details', type: Room })
+  findOne(@Param('id') id: string) {
+    return this.roomService.getRoomById(id);
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete a lobby' })
+  @ApiOperation({ summary: 'Delete a room' })
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
-    await this.lobbyService.deleteLobby(id);
+  async remove(@Param('id') id: string) {
+    await this.roomService.deleteRoom(id);
   }
 }

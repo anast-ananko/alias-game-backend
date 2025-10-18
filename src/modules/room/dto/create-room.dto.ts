@@ -7,4 +7,9 @@ export class CreateRoomDto {
   @IsNotEmpty()
   @Length(2, 60)
   name: string;
+
+  @ApiProperty({ description: 'User ID of the creator' })
+  @IsString()
+  @IsNotEmpty()
+  createdBy: string;
 }

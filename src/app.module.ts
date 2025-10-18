@@ -10,6 +10,7 @@ import { LobbyModule } from './modules/lobby/lobby.module';
 import { GamesModule } from './modules/game/game.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { WordsModule } from './modules/words/words.module';
+import { Gateway } from './modules/gateway/gateway';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { WordsModule } from './modules/words/words.module';
     GamesModule,
     ChatModule,
     WordsModule,
+    Gateway,
   ],
 })
 export class AppModule {}

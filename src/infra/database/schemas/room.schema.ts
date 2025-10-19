@@ -1,43 +1,32 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
 
+import { TeamSchema, Team } from './team.schema';
+
 export type RoomDocument = HydratedDocument<Room>;
+export type RoomPhase = 'waiting' | 'inGame' | 'finished';
 
-@Schema({ _id: false, timestamps: false })
-class RoomPlayer {
-  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
-  userId: Types.ObjectId;
-
-  @Prop({ type: String, default: null })
-  teamId?: string | null; // team assignment (during lobby), not required
-}
-
-const RoomPlayerSchema = SchemaFactory.createForClass(RoomPlayer);
-
-@Schema({ timestamps: true })
+@Schema({ timestamps: true, versionKey: false })
 export class Room {
-  @Prop({
-    required: true,
-    unique: true,
-    trim: true,
-    minlength: 2,
-    maxlength: 60,
-  })
+  @Prop({ required: true, trim: true, maxlength: 80 })
   name: string;
 
-  @Prop({ default: false })
-  isGameStarted: boolean;
+  @Prop({ type: [Types.ObjectId], ref: 'User', default: [] })
+  members: Types.ObjectId[];
 
-  @Prop({ type: [RoomPlayerSchema], default: [] })
-  players: RoomPlayer[];
+  @Prop({ default: 'waiting' })
+  phase: RoomPhase;
 
   @Prop({ type: Types.ObjectId, ref: 'Game', default: null })
-  currentGameId?: Types.ObjectId | null;
+  activeGameId: Types.ObjectId | null;
+
+  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
+  createdBy: Types.ObjectId;
+
+  @Prop({ type: [TeamSchema], default: [] })
+  teams: Team[];
 }
 
 export const RoomSchema = SchemaFactory.createForClass(Room);
 
-// Useful lookups
-RoomSchema.index({ name: 1 }, { unique: true });
-RoomSchema.index({ isGameStarted: 1 });
-RoomSchema.index({ 'players.userId': 1 });
+RoomSchema.index({ name: 'text' });

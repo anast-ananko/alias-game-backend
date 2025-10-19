@@ -15,4 +15,4 @@ import { GamesController } from './game.controller';
   controllers: [GamesController],
   exports: [GamesService],
 })
-export class GamesModule {}
+export class GameModule {}

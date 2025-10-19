@@ -6,10 +6,10 @@ import { envValidationSchema, appConfig } from './infra/config';
 
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
-import { LobbyModule } from './modules/lobby/lobby.module';
-import { GamesModule } from './modules/game/game.module';
+import { GameModule } from './modules/game/game.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { WordsModule } from './modules/words/words.module';
+import { RoomModule } from './modules/room/room.module';
 import { Gateway } from './modules/gateway/gateway';
 
 @Module({
@@ -30,8 +30,8 @@ import { Gateway } from './modules/gateway/gateway';
 
     AuthModule,
     UsersModule,
-    LobbyModule,
-    GamesModule,
+    RoomModule,
+    GameModule,
     ChatModule,
     WordsModule,
     Gateway,

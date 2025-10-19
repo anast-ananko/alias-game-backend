@@ -113,8 +113,9 @@ export class RoomService {
 
     const team = room.teams.find((t) => t.id === teamId);
     if (!team) throw new NotFoundException('Team not found');
-
+    
     team.players.push(new Types.ObjectId(userId));
+   
     return room.save();
   }
 

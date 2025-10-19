@@ -59,7 +59,7 @@ export class RoomGateway
     @ConnectedSocket() client: Socket,
   ) {
     const room = await this.roomService.leaveRoom(dto.roomId, dto.userId);
-    client.leave(dto.roomId);
+    client.join(dto.roomId);
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.ROOM_MEMBERS_UPDATE, {
       roomId: dto.roomId,
       members: room.members.map((m) => m.toString()),
@@ -77,6 +77,7 @@ export class RoomGateway
       dto.teamId,
       dto.name,
     );
+    client.join(dto.roomId);
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.TEAM_CREATED, {
       roomId: dto.roomId,
       team: { id: dto.teamId, name: dto.name, players: [] },
@@ -85,8 +86,12 @@ export class RoomGateway
   }
 
   @SubscribeMessage(SOCKET_EVENTS.TEAM_DELETE)
-  async handleDeleteTeam(@MessageBody() dto: DeleteTeamDto) {
+  async handleDeleteTeam(
+    @MessageBody() dto: DeleteTeamDto,
+    @ConnectedSocket() client: Socket,
+  ) {
     const room = await this.roomService.deleteTeam(dto.roomId, dto.teamId);
+    client.join(dto.roomId);
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.TEAM_DELETED, {
       roomId: dto.roomId,
       teamId: dto.teamId,
@@ -95,15 +100,17 @@ export class RoomGateway
   }
 
   @SubscribeMessage(SOCKET_EVENTS.TEAM_ASSIGN)
-  async handleAssignUserToTeam(@MessageBody() dto: AssignUserToTeamDto) {
+  async handleAssignUserToTeam(
+    @MessageBody() dto: AssignUserToTeamDto,
+    @ConnectedSocket() client: Socket,
+  ) {
     const room = await this.roomService.assignUserToTeam(
       dto.roomId,
-      dto.userId,
       dto.teamId,
+      dto.userId,
     );
-
+    client.join(dto.roomId);
     const team = room.teams.find((t) => t.id === dto.teamId);
-
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.TEAM_UPDATED, {
       roomId: dto.roomId,
       team: team
@@ -119,15 +126,17 @@ export class RoomGateway
   }
 
   @SubscribeMessage(SOCKET_EVENTS.TEAM_REMOVE)
-  async handleRemoveUserFromTeam(@MessageBody() dto: RemoveUserFromTeamDto) {
+  async handleRemoveUserFromTeam(
+    @MessageBody() dto: RemoveUserFromTeamDto,
+    @ConnectedSocket() client: Socket,
+  ) {
     const room = await this.roomService.removeUserFromTeam(
       dto.roomId,
-      dto.userId,
       dto.teamId,
+      dto.userId,
     );
-
+    client.join(dto.roomId);
     const team = room.teams.find((t) => t.id === dto.teamId);
-
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.TEAM_UPDATED, {
       roomId: dto.roomId,
       team: team
@@ -143,11 +152,15 @@ export class RoomGateway
   }
 
   @SubscribeMessage(SOCKET_EVENTS.ROOM_START)
-  async handleStartRoom(@MessageBody() dto: StartRoomDto) {
+  async handleStartRoom(
+    @MessageBody() dto: StartRoomDto,
+    @ConnectedSocket() client: Socket,
+  ) {
     const room = await this.roomService.startRoom(
       dto.roomId,
       dto.maxRounds ?? 5,
     );
+    client.join(dto.roomId);
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.ROOM_STARTED, {
       roomId: room._id.toString(),
       activeGameId: room.activeGameId?.toString(),

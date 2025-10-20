@@ -18,8 +18,11 @@ import { AssignUserToTeamDto } from './dto/assign-user-to-team.dto';
 import { RemoveUserFromTeamDto } from './dto/remove-user-from-team.dto';
 import { StartRoomDto } from './dto/start-room.dto';
 import { SOCKET_EVENTS } from '../../shared/socket/socket-events';
+import { UseFilters } from '@nestjs/common';
+import { WebSocketExceptionsFilter } from 'src/common/filters/ws-global-exception.filter';
 
 @WebSocketGateway({ cors: true })
+@UseFilters(new WebSocketExceptionsFilter())
 export class RoomGateway
   implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
 {
@@ -59,7 +62,6 @@ export class RoomGateway
     @ConnectedSocket() client: Socket,
   ) {
     const room = await this.roomService.leaveRoom(dto.roomId, dto.userId);
-    client.join(dto.roomId);
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.ROOM_MEMBERS_UPDATE, {
       roomId: dto.roomId,
       members: room.members.map((m) => m.toString()),
@@ -77,7 +79,7 @@ export class RoomGateway
       dto.teamId,
       dto.name,
     );
-    client.join(dto.roomId);
+
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.TEAM_CREATED, {
       roomId: dto.roomId,
       team: { id: dto.teamId, name: dto.name, players: [] },
@@ -91,7 +93,7 @@ export class RoomGateway
     @ConnectedSocket() client: Socket,
   ) {
     const room = await this.roomService.deleteTeam(dto.roomId, dto.teamId);
-    client.join(dto.roomId);
+
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.TEAM_DELETED, {
       roomId: dto.roomId,
       teamId: dto.teamId,
@@ -109,7 +111,7 @@ export class RoomGateway
       dto.teamId,
       dto.userId,
     );
-    client.join(dto.roomId);
+
     const team = room.teams.find((t) => t.id === dto.teamId);
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.TEAM_UPDATED, {
       roomId: dto.roomId,
@@ -135,7 +137,7 @@ export class RoomGateway
       dto.teamId,
       dto.userId,
     );
-    client.join(dto.roomId);
+
     const team = room.teams.find((t) => t.id === dto.teamId);
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.TEAM_UPDATED, {
       roomId: dto.roomId,
@@ -160,7 +162,7 @@ export class RoomGateway
       dto.roomId,
       dto.maxRounds ?? 5,
     );
-    client.join(dto.roomId);
+
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.ROOM_STARTED, {
       roomId: room._id.toString(),
       activeGameId: room.activeGameId?.toString(),

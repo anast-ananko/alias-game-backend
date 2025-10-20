@@ -29,8 +29,7 @@ export class WebSocketExceptionsFilter implements ExceptionFilter {
         const msg = (error as { message?: string }).message;
         if (msg) message = msg;
       }
-    }
-    else if (
+    } else if (
       exception instanceof HttpException ||
       exception instanceof BadRequestException ||
       exception instanceof ConflictException ||
@@ -51,8 +50,7 @@ export class WebSocketExceptionsFilter implements ExceptionFilter {
           message = msg;
         }
       }
-    }
-    else if (exception instanceof Error) {
+    } else if (exception instanceof Error) {
       message = exception.message;
     }
 

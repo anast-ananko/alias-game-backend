@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 
@@ -113,9 +118,9 @@ export class RoomService {
 
     const team = room.teams.find((t) => t.id === teamId);
     if (!team) throw new NotFoundException('Team not found');
-    
+
     team.players.push(new Types.ObjectId(userId));
-   
+
     return room.save();
   }
 

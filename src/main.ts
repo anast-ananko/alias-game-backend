@@ -3,10 +3,10 @@ import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
-import { IoAdapter } from '@nestjs/platform-socket.io';
-import { createAdapter } from '@socket.io/redis-adapter';
-import createClient from 'ioredis';
-import { Server, ServerOptions } from 'socket.io';
+// import { IoAdapter } from '@nestjs/platform-socket.io';
+// import { createAdapter } from '@socket.io/redis-adapter';
+// import createClient from 'ioredis';
+// import { Server, ServerOptions } from 'socket.io';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { cors: true });
@@ -14,8 +14,8 @@ async function bootstrap(): Promise<void> {
 
   const cfg = app.get(ConfigService);
   const port = cfg.getOrThrow<number>('app.port');
-  const redisHost = cfg.get<string>('REDIS_HOST') ?? 'localhost';
-  const redisPort = cfg.get<number>('REDIS_PORT') ?? 6379;
+  // const redisHost = cfg.get<string>('REDIS_HOST') ?? 'localhost';
+  // const redisPort = cfg.get<number>('REDIS_PORT') ?? 6379;
 
   // // --- 🔌 Redis-backed Socket.IO adapter (optional) ---
   // try {

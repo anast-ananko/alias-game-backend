@@ -24,3 +24,4 @@ export class AuthController {
     return this.authService.signUp(signUpDto);
   }
 }
+

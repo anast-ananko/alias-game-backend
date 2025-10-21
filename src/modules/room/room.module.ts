@@ -4,7 +4,8 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { RoomService } from './room.service';
 import { RoomController } from './room.controller';
 import { Room, RoomSchema } from '../../infra/database/schemas/room.schema';
-import { Game, GameSchema } from 'src/infra/database/schemas';
+import { RoomGateway } from './room.gateway';
+import { Game, GameSchema } from '../../infra/database/schemas/game.schema';
 
 @Module({
   imports: [
@@ -13,7 +14,7 @@ import { Game, GameSchema } from 'src/infra/database/schemas';
       { name: Game.name, schema: GameSchema },
     ]),
   ],
-  providers: [RoomService],
+  providers: [RoomService, RoomGateway],
   controllers: [RoomController],
   exports: [RoomService],
 })

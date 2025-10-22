@@ -181,4 +181,13 @@ export class RoomService {
 
     return room;
   }
+
+  async getRoomByUserId(userId: string) {
+    const room = await this.roomModel.findOne({
+      members: new Types.ObjectId(userId),
+      phase: { $ne: 'finished' },
+    });
+
+    return room;
+  }
 }

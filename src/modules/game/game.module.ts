@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Game, GameSchema, Room, RoomSchema } from 'src/infra/database/schemas';
-import { GamesService } from './game.service';
-import { GamesController } from './game.controller';
+import { GameController } from './game.controller';
+import { GameService } from './game.service';
+import { GameStateStore } from './game.state';
 
 @Module({
   imports: [
@@ -11,8 +12,8 @@ import { GamesController } from './game.controller';
       { name: Room.name, schema: RoomSchema },
     ]),
   ],
-  providers: [GamesService],
-  controllers: [GamesController],
-  exports: [GamesService],
+  controllers: [GameController],
+  providers: [GameService, GameStateStore],
+  exports: [GameService],
 })
 export class GameModule {}

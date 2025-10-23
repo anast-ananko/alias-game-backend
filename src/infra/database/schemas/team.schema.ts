@@ -3,7 +3,7 @@ import { Types } from 'mongoose';
 
 @Schema({})
 export class Team {
-   _id?: Types.ObjectId;
+  _id?: Types.ObjectId;
   @Prop({ required: true })
   name: string;
 

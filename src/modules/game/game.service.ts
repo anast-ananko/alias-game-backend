@@ -45,7 +45,7 @@ export class GameService {
       maxRounds: game.maxRounds,
       isFinished: game.isFinished,
       teams: game.teams.map((t) => ({
-        id: t.id,
+        id: t._id,
         name: t.name,
         players: t.players.map(String),
         score: t.score,
@@ -69,7 +69,9 @@ export class GameService {
       .exec();
 
     // prepare in-memory round state
-    const teamIds = game.teams.map((t) => t.id);
+    const teamIds: string[] = game.teams
+      .map((t) => t._id?.toString())
+      .filter((id): id is string => Boolean(id));
     this.state.resetRound(roomId, next, teamIds);
 
     return this.getState(roomId);
@@ -83,7 +85,9 @@ export class GameService {
     }
 
     // ensure a round state exists (especially if server just restarted)
-    const teamIds = game.teams.map((t) => t.id);
+    const teamIds: string[] = game.teams
+      .map((t) => t._id?.toString())
+      .filter((id): id is string => Boolean(id));
     const st = this.state.ensureRound(roomId, roundNumber, teamIds);
 
     return {
@@ -106,7 +110,9 @@ export class GameService {
       throw new BadRequestException('You can only submit to the current round');
     }
 
-    const team = game.teams.find((t) => t.id === dto.teamId);
+    const team = game.teams.find(
+      (t) => t._id && t._id.toString() === dto.teamId,
+    );
     if (!team) throw new NotFoundException('Team not found in this game');
 
     // Map result -> delta (tweak if you want)
@@ -129,7 +135,9 @@ export class GameService {
     }
 
     // 2) update in-memory round scores and append event
-    const teamIds = game.teams.map((t) => t.id);
+    const teamIds: string[] = game.teams
+      .map((t) => t._id?.toString())
+      .filter((id): id is string => Boolean(id));
     this.state.ensureRound(roomId, roundNumber, teamIds);
     this.state.addDelta(roomId, roundNumber, dto.teamId, delta, {
       ts: Date.now(),
@@ -146,7 +154,7 @@ export class GameService {
   async scoreboard(roomId: string) {
     const { game } = await this.getGameByRoomOrThrow(roomId);
     const teams = game.teams
-      .map((t) => ({ id: t.id, name: t.name, score: t.score }))
+      .map((t) => ({ id: t._id, name: t.name, score: t.score }))
       .sort((a, b) => b.score - a.score);
     return { roomId, gameId: String(game._id), teams };
   }

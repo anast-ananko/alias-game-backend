@@ -19,7 +19,7 @@ import { RemoveUserFromTeamDto } from './dto/remove-user-from-team.dto';
 import { StartRoomDto } from './dto/start-room.dto';
 import { SOCKET_EVENTS } from '../../shared/socket/socket-events';
 import { UseFilters } from '@nestjs/common';
-import { WebSocketExceptionsFilter } from 'src/common/filters/ws-global-exception.filter';
+import { WebSocketExceptionsFilter } from '../../common/filters/ws-global-exception.filter';
 
 @WebSocketGateway({ cors: true })
 @UseFilters(new WebSocketExceptionsFilter())
@@ -50,9 +50,9 @@ export class RoomGateway
     const room = await this.roomService.joinRoom(dto.roomId, dto.userId);
     await client.join(dto.roomId);
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.ROOM_MEMBERS_UPDATE, {
-      roomId: dto.roomId,
-      members: room.members.map((m) => m.toString()),
+      room,
     });
+
     return room;
   }
 
@@ -60,35 +60,29 @@ export class RoomGateway
   async handleLeave(@MessageBody() dto: LeaveRoomDto) {
     const room = await this.roomService.leaveRoom(dto.roomId, dto.userId);
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.ROOM_MEMBERS_UPDATE, {
-      roomId: dto.roomId,
-      members: room.members.map((m) => m.toString()),
+      room,
     });
+
     return room;
   }
 
   @SubscribeMessage(SOCKET_EVENTS.TEAM_CREATE)
   async handleCreateTeam(@MessageBody() dto: CreateTeamDto) {
-    const room = await this.roomService.createTeam(
-      dto.roomId,
-      dto.teamId,
-      dto.name,
-    );
-
+    const room = await this.roomService.createTeam(dto.roomId, dto.name);
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.TEAM_CREATED, {
-      roomId: dto.roomId,
-      team: { id: dto.teamId, name: dto.name, players: [] },
+      room,
     });
+
     return room;
   }
 
   @SubscribeMessage(SOCKET_EVENTS.TEAM_DELETE)
   async handleDeleteTeam(@MessageBody() dto: DeleteTeamDto) {
     const room = await this.roomService.deleteTeam(dto.roomId, dto.teamId);
-
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.TEAM_DELETED, {
-      roomId: dto.roomId,
-      teamId: dto.teamId,
+      room,
     });
+
     return room;
   }
 
@@ -100,16 +94,8 @@ export class RoomGateway
       dto.userId,
     );
 
-    const team = room.teams.find((t) => t.id === dto.teamId);
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.TEAM_UPDATED, {
-      roomId: dto.roomId,
-      team: team
-        ? {
-            id: team.id,
-            name: team.name,
-            players: team.players.map((p) => p.toString()),
-          }
-        : null,
+      room,
     });
 
     return room;
@@ -123,16 +109,8 @@ export class RoomGateway
       dto.userId,
     );
 
-    const team = room.teams.find((t) => t.id === dto.teamId);
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.TEAM_UPDATED, {
-      roomId: dto.roomId,
-      team: team
-        ? {
-            id: team.id,
-            name: team.name,
-            players: team.players.map((p) => p.toString()),
-          }
-        : null,
+      room,
     });
 
     return room;

@@ -39,48 +39,37 @@ export class RoomService {
   }
 
   async joinRoom(roomId: string, userId: string): Promise<Room> {
-    const room = await this.roomModel.findById(roomId).exec();
+    const room = await this.roomModel.findByIdAndUpdate(
+      roomId,
+      { $addToSet: { members: new Types.ObjectId(userId) } },
+      { new: true },
+    );
+
     if (!room) throw new NotFoundException(`Room with id ${roomId} not found`);
 
-    const alreadyJoined = room.members.some((m) => m.equals(userId));
-    if (alreadyJoined) throw new ConflictException('User already joined');
-
-    room.members.push(new Types.ObjectId(userId));
-    return room.save();
+    return room;
   }
 
   async leaveRoom(roomId: string, userId: string): Promise<Room> {
-    const room = await this.roomModel.findById(roomId).exec();
-    if (!room) throw new NotFoundException(`Room with id ${roomId} not found`);
-
-    const userObjectId = new Types.ObjectId(userId);
-    const initialCount = room.members.length;
-
-    room.members = room.members.filter(
-      (member) => !member.equals(userObjectId),
+    const room = await this.roomModel.findByIdAndUpdate(
+      roomId,
+      { $pull: { members: new Types.ObjectId(userId) } },
+      { new: true },
     );
 
-    if (room.members.length === initialCount) {
-      throw new NotFoundException('User not found in this room');
-    }
+    if (!room) throw new NotFoundException(`Room with id ${roomId} not found`);
 
-    return room.save();
+    return room;
   }
 
-  async createTeam(
-    roomId: string,
-    teamId: string,
-    name: string,
-  ): Promise<Room> {
+  async createTeam(roomId: string, name: string): Promise<Room> {
     const room = await this.roomModel.findById(roomId).exec();
     if (!room) throw new NotFoundException(`Room with id ${roomId} not found`);
     if (room.phase !== 'waiting')
       throw new BadRequestException('Cannot create team after game started');
 
-    if (room.teams.some((t) => t.id === teamId))
-      throw new BadRequestException('Team ID already exists');
+    room.teams.push({ name, score: 0, players: [] });
 
-    room.teams.push({ id: teamId, name, score: 0, players: [] });
     return room.save();
   }
 
@@ -91,7 +80,7 @@ export class RoomService {
       throw new BadRequestException('Cannot delete team after game started');
 
     const initialCount = room.teams.length;
-    room.teams = room.teams.filter((t) => t.id !== teamId);
+    room.teams = room.teams.filter((t) => t._id?.toString() !== teamId);
 
     if (room.teams.length === initialCount)
       throw new NotFoundException('Team not found');
@@ -109,14 +98,11 @@ export class RoomService {
     if (room.phase !== 'waiting')
       throw new BadRequestException('Cannot assign teams after game started');
 
-    if (!room.members.some((m) => m.equals(userId)))
-      throw new BadRequestException('User not in room');
+    room.teams.forEach((t) => {
+      t.players = t.players.filter((p) => p.toString() !== userId);
+    });
 
-    for (const t of room.teams) {
-      t.players = t.players.filter((p) => !p.equals(userId));
-    }
-
-    const team = room.teams.find((t) => t.id === teamId);
+    const team = room.teams.find((t) => t._id?.toString() === teamId);
     if (!team) throw new NotFoundException('Team not found');
 
     team.players.push(new Types.ObjectId(userId));
@@ -134,11 +120,11 @@ export class RoomService {
     if (room.phase !== 'waiting')
       throw new BadRequestException('Cannot modify teams after game started');
 
-    const team = room.teams.find((t) => t.id === teamId);
+    const team = room.teams.find((t) => t._id?.toString() === teamId);
     if (!team) throw new NotFoundException('Team not found');
 
     const beforeCount = team.players.length;
-    team.players = team.players.filter((p) => !p.equals(userId));
+    team.players = team.players.filter((p) => p.toString() !== userId);
 
     if (team.players.length === beforeCount)
       throw new BadRequestException('User not in this team');
@@ -161,7 +147,7 @@ export class RoomService {
       throw new BadRequestException('All players must be assigned to teams');
 
     const teamsForGame = room.teams.map((t) => ({
-      id: t.id,
+      id: t._id,
       name: t.name,
       score: 0,
       players: t.players,

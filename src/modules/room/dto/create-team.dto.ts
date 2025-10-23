@@ -6,10 +6,6 @@ export class CreateTeamDto {
   @IsString()
   roomId: string;
 
-  @ApiProperty({ description: 'Unique team ID' })
-  @IsString()
-  teamId: string;
-
   @ApiProperty({ description: 'Team name' })
   @IsString()
   name: string;

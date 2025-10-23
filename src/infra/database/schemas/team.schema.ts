@@ -1,11 +1,9 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 
-@Schema({ _id: false })
+@Schema({})
 export class Team {
-  @Prop({ required: true })
-  id: string;
-
+   _id?: Types.ObjectId;
   @Prop({ required: true })
   name: string;
 

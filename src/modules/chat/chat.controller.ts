@@ -27,7 +27,7 @@ export class ChatController {
     type: [ChatMessageDto],
   })
   async getRoomMessages(@Param('roomId') roomId: string, @Req() req: Request) {
-    console.log(req);
+    // console.log(req);
     // const user = req.user;
     const user = { id: '68f697e843cbc48a30dc1c97' };
 

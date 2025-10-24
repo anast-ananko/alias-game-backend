@@ -8,7 +8,7 @@ export class ChatMessageDto {
     example: { _id: '68f674b7abd1eda46862c258', name: 'Fun Game Room' },
   })
   room: {
-    id: string;
+    _id: string;
     name: string;
   };
 
@@ -16,9 +16,12 @@ export class ChatMessageDto {
     example: { _id: '68f697e843cbc48a30dc1c97', username: 'johndoe' },
   })
   user: {
-    id: string;
+    _id: string;
     username: string;
   };
+
+  @ApiProperty({})
+  avatarUrl: string;
 
   @ApiProperty({ example: 'Hey, how are you?' })
   content: string;

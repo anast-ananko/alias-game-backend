@@ -13,6 +13,7 @@ import {
 import { Model, Types } from 'mongoose';
 import { CreateMessageDto } from './dto/create-message.dto';
 import { RoomService } from '../room/room.service';
+import { ChatMessageDto } from './dto/chat-message.dto';
 
 @Injectable()
 export class ChatService {
@@ -25,9 +26,7 @@ export class ChatService {
     private readonly roomService: RoomService,
   ) {}
 
-  async createMessage(
-    createMessageDto: CreateMessageDto,
-  ): Promise<ChatMessageDocument> {
+  async createMessage(createMessageDto: CreateMessageDto) {
     const { roomId, userId, content } = createMessageDto;
 
     const room = await this.roomService.getRoomById(roomId);
@@ -45,7 +44,34 @@ export class ChatService {
       user: new Types.ObjectId(userId),
       content,
     });
-    return message.save();
+
+    const savedMessage = await message.save();
+
+    const populatedMessage = await this.getMessageById(
+      String(savedMessage._id),
+    );
+
+    return populatedMessage;
+  }
+
+  async getMessageById(messageId: string) {
+    const message = await this.chatModel
+      .findById(messageId)
+      .select('-__v')
+      .populate({
+        path: 'user',
+        select: '_id username avatarUrl',
+        model: 'User',
+      })
+      .populate({ path: 'room', select: '_id name', model: 'Room' })
+      .lean<ChatMessageDto>()
+      .exec();
+
+    if (!message) {
+      throw new NotFoundException(`Message with id ${messageId} not found`);
+    }
+
+    return message;
   }
 
   async getMessages(roomId: string) {
@@ -55,7 +81,7 @@ export class ChatService {
       .sort({ createdAt: 1 })
       .populate({
         path: 'user',
-        select: 'id username',
+        select: 'id username avatarUrl',
         model: 'User',
       })
       .populate({ path: 'room', select: 'id name', model: 'Room' })

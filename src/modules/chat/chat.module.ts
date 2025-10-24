@@ -10,6 +10,8 @@ import {
 } from 'src/infra/database/schemas';
 import { ChatService } from './chat.service';
 import { ChatController } from './chat.controller';
+import { ChatGateway } from './chat.gateway';
+import { RoomModule } from '../room/room.module';
 
 @Module({
   imports: [
@@ -18,9 +20,10 @@ import { ChatController } from './chat.controller';
       { name: Room.name, schema: RoomSchema },
       { name: User.name, schema: UserSchema },
     ]),
+    RoomModule,
   ],
-  providers: [ChatService],
+  providers: [ChatService, ChatGateway],
   controllers: [ChatController],
-  exports: [ChatService],
+  exports: [ChatService, ChatGateway],
 })
 export class ChatModule {}

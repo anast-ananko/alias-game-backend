@@ -5,9 +5,14 @@ export type UserDocument = HydratedDocument<User>;
 
 @Schema({ _id: false, timestamps: false })
 class RefreshToken {
-  @Prop({ required: true }) tokenHash: string; // store hash
-  @Prop({ required: true }) expiresAt: Date;
-  @Prop({ default: Date.now }) createdAt: Date;
+  @Prop({ required: true }) 
+  tokenHash: string; // store hash
+
+  @Prop({ required: true }) 
+  expiresAt: Date;
+
+  @Prop({ default: Date.now }) 
+  createdAt: Date;
 }
 const RefreshTokenSchema = SchemaFactory.createForClass(RefreshToken);
 
@@ -19,7 +24,6 @@ export class User {
     lowercase: true,
     trim: true,
     maxlength: 254,
-    index: true,
   })
   email: string;
 
@@ -29,7 +33,6 @@ export class User {
     trim: true,
     minlength: 3,
     maxlength: 50,
-    index: true,
   })
   username: string;
 
@@ -48,7 +51,7 @@ export class User {
 
 export const UserSchema = SchemaFactory.createForClass(User);
 
-// helpful indexes
-UserSchema.index({ email: 1 }, { unique: true });
-UserSchema.index({ username: 1 }, { unique: true });
+
+// UserSchema.index({ email: 1 }, { unique: true });
+// UserSchema.index({ username: 1 }, { unique: true });
 UserSchema.index({ 'refreshTokens.tokenHash': 1 });

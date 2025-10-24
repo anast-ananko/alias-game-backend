@@ -1,5 +1,6 @@
 import {
   Injectable,
+  UnauthorizedException,
   InternalServerErrorException,
   BadRequestException,
 } from '@nestjs/common';
@@ -7,8 +8,9 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { User } from '../../infra/database/schemas/user.schema';
 import * as bcrypt from 'bcryptjs';
-import { SignUpDto } from './dto/signup.dto';
 import { JwtService } from '@nestjs/jwt';
+import { SignUpDto } from './dto/signup.dto';
+import { LoginDto } from './dto/login.dto';
 
 @Injectable()
 export class AuthService {
@@ -18,28 +20,32 @@ export class AuthService {
     @InjectModel(User.name)
     private userModel: Model<User>,
   ) {
+    // Initialize JwtService
     this.jwtService = new JwtService({
-      secret: process.env.JWT_SECRET,
+      secret: process.env.JWT_SECRET!,
       signOptions: { expiresIn: '24h' },
     });
   }
 
+  // --- Registration ---
   async signUp(signUpDto: SignUpDto): Promise<{ message: string }> {
     const { email, username, password } = signUpDto;
     try {
+      // Hash the password
       const hashedPassword = await bcrypt.hash(password, 10);
 
       await this.userModel.create({
         email,
         username,
-        password: hashedPassword,
+        passwordHash: hashedPassword,
       });
 
       return {
         message: `Your registration has been successful. Now you can log in using your username: '${username}' or email: '${email}'.`,
       };
-    } catch (error) {
+    } catch (error: any) {
       if (error.code === 11000) {
+        // Check if the error is a duplicate key error (E11000)
         if (error.keyPattern?.username) {
           throw new BadRequestException(
             `The username '${username}' is already taken. Please choose another one.`,
@@ -50,9 +56,44 @@ export class AuthService {
           );
         }
       }
+      // Throw any other errors not related to duplicates
       throw new InternalServerErrorException(
         'An unexpected error occurred during registration.',
       );
     }
+  }
+
+  // --- Login ---
+  async login(
+    loginDto: LoginDto,
+  ): Promise<{ token: string; message: string }> {
+    const { usernameOrEmail, password } = loginDto;
+
+    // Check if the input is an email
+    const isEmail = usernameOrEmail.includes('@');
+
+    // Find the user by either email or username
+    const user = await this.userModel.findOne(
+      isEmail ? { email: usernameOrEmail } : { username: usernameOrEmail },
+    );
+
+    // Check if the password matches
+    const isPasswordMatched = user
+      ? await bcrypt.compare(password, user.passwordHash)
+      : false;
+
+    if (!user || !isPasswordMatched) {
+      throw new UnauthorizedException(
+        'Invalid credentials. Please verify the inputted information.',
+      );
+    }
+
+    // Generate JWT token
+    const token = this.jwtService.sign({ id: user._id });
+
+    return {
+      token,
+      message: `Welcome back, ${user.username}!`,
+    };
   }
 }

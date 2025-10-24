@@ -1,6 +1,8 @@
 import { Body, Controller, Post } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { SignUpDto } from '../auth/dto/signup.dto';
+import { LoginDto } from '../auth/dto/login.dto';
+import { LoginResponseDto } from '../auth/dto/login-response.dto';
 import {
   ApiTags,
   ApiOperation,
@@ -12,6 +14,7 @@ import {
 export class AuthController {
   constructor(private authService: AuthService) {}
 
+  // --- register ---
   @ApiOperation({ summary: 'Register as a new user' })
   @ApiResponse({ status: 201, description: 'User registered successfully.' })
   @ApiResponse({
@@ -19,9 +22,22 @@ export class AuthController {
     description: 'Invalid input data or duplicate username/email.',
   })
   @ApiResponse({ status: 500, description: 'Unexpected server error.' })
-  @Post('/register')
-  register(@Body() signUpDto: SignUpDto): Promise<{ message: string }> {
+  @Post('/signup')
+  signUp(@Body() signUpDto: SignUpDto): Promise<{ message: string }> {
     return this.authService.signUp(signUpDto);
   }
-}
 
+  // --- login ---
+  @ApiOperation({ summary: 'Login once user has an account' })
+  @ApiResponse({
+    status: 200,
+    description: 'User logged in successfully.',
+    type: LoginResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Invalid credentials.' })
+  @ApiResponse({ status: 500, description: 'Unexpected server error.' })
+  @Post('/login')
+  login(@Body() loginDto: LoginDto): Promise<{ token: string; message: string }> {
+    return this.authService.login(loginDto);
+  }
+}

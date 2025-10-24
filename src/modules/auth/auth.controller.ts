@@ -1,22 +1,43 @@
-import { Body, Controller } from '@nestjs/common';
+import { Body, Controller, Post } from '@nestjs/common';
 import { AuthService } from './auth.service';
-// import { RegisterDto } from '../users/dto/create-user.dto';
-// import { LoginDto } from './dto/login.dto';
-import { Response } from 'express';
-// import { JwtAuthGuard } from '@/shared/guards/jwt-auth.guard';
-// import { CurrentUser } from '@/shared/decorators/current-user.decorator';
-import { UsersService } from '../users/users.service';
+import { SignUpDto } from '../auth/dto/signup.dto';
+import { LoginDto } from '../auth/dto/login.dto';
+import { LoginResponseDto } from '../auth/dto/login-response.dto';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+} from '@nestjs/swagger';
 
+@ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
-  constructor(
-    private readonly auth: AuthService,
-    private readonly users: UsersService,
-  ) {}
+  constructor(private authService: AuthService) {}
 
-  // 1. register()
-  // 2. login()
-  // 3. refresh()
-  // 4. logout()
-  // 5. profile()
+  // --- register ---
+  @ApiOperation({ summary: 'Register as a new user' })
+  @ApiResponse({ status: 201, description: 'User registered successfully.' })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid input data or duplicate username/email.',
+  })
+  @ApiResponse({ status: 500, description: 'Unexpected server error.' })
+  @Post('/signup')
+  signUp(@Body() signUpDto: SignUpDto): Promise<{ message: string }> {
+    return this.authService.signUp(signUpDto);
+  }
+
+  // --- login ---
+  @ApiOperation({ summary: 'Login once user has an account' })
+  @ApiResponse({
+    status: 200,
+    description: 'User logged in successfully.',
+    type: LoginResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Invalid credentials.' })
+  @ApiResponse({ status: 500, description: 'Unexpected server error.' })
+  @Post('/login')
+  login(@Body() loginDto: LoginDto): Promise<{ token: string; message: string }> {
+    return this.authService.login(loginDto);
+  }
 }

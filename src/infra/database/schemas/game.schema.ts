@@ -21,6 +21,9 @@ export class Game {
 
   @Prop({ type: [TeamSchema], default: [] })
   teams: Team[];
+
+  @Prop({ type: [Types.ObjectId], ref: 'Word', default: [] })
+  usedWords: Types.ObjectId[];
 }
 
 export const GameSchema = SchemaFactory.createForClass(Game);

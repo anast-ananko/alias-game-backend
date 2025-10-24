@@ -13,6 +13,14 @@ export class Word {
     maxlength: 120,
   })
   text: string;
+
+  @Prop({
+    required: true,
+    trim: true,
+    minlength: 1,
+    maxlength: 120,
+  })
+  category: string;
 }
 
 export const WordSchema = SchemaFactory.createForClass(Word);

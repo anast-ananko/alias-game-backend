@@ -179,4 +179,9 @@ export class GameService {
 
     return this.getState(roomId);
   }
+
+  async getGameById(gameId: string) {
+    const game = await this.gameModel.findById(gameId).exec();
+    return game;
+  }
 }

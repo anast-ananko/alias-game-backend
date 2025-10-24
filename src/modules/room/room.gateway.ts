@@ -9,6 +9,8 @@ import {
   OnGatewayDisconnect,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
+import { UseFilters } from '@nestjs/common';
+
 import { RoomService } from './room.service';
 import { JoinRoomDto } from './dto/join-room.dto';
 import { LeaveRoomDto } from './dto/leave-room.dto';
@@ -18,7 +20,6 @@ import { AssignUserToTeamDto } from './dto/assign-user-to-team.dto';
 import { RemoveUserFromTeamDto } from './dto/remove-user-from-team.dto';
 import { StartRoomDto } from './dto/start-room.dto';
 import { SOCKET_EVENTS } from '../../shared/socket/socket-events';
-import { UseFilters } from '@nestjs/common';
 import { WebSocketExceptionsFilter } from '../../common/filters/ws-global-exception.filter';
 
 @WebSocketGateway({ cors: true })
@@ -93,7 +94,6 @@ export class RoomGateway
       dto.teamId,
       dto.userId,
     );
-
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.TEAM_UPDATED, {
       room,
     });
@@ -108,7 +108,6 @@ export class RoomGateway
       dto.teamId,
       dto.userId,
     );
-
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.TEAM_UPDATED, {
       room,
     });
@@ -122,12 +121,10 @@ export class RoomGateway
       dto.roomId,
       dto.maxRounds ?? 5,
     );
-
     this.server.to(dto.roomId).emit(SOCKET_EVENTS.ROOM_STARTED, {
-      roomId: room._id.toString(),
-      activeGameId: room.activeGameId?.toString(),
-      phase: room.phase,
+      room,
     });
+
     return room;
   }
 }

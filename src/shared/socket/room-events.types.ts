@@ -6,6 +6,7 @@ import { AssignUserToTeamDto } from '../../modules/room/dto/assign-user-to-team.
 import { RemoveUserFromTeamDto } from '../../modules/room/dto/remove-user-from-team.dto';
 import { StartRoomDto } from '../../modules/room/dto/start-room.dto';
 import { SOCKET_EVENTS } from './socket-events';
+import { Room } from '../../infra/database/schemas';
 
 export interface RoomIncoming {
   [SOCKET_EVENTS.ROOM_JOIN]: JoinRoomDto;
@@ -19,19 +20,9 @@ export interface RoomIncoming {
 }
 
 export interface RoomOutgoing {
-  [SOCKET_EVENTS.ROOM_MEMBERS_UPDATE]: { roomId: string; members: string[] };
-  [SOCKET_EVENTS.ROOM_STARTED]: {
-    roomId: string;
-    activeGameId?: string;
-    phase: string;
-  };
-  [SOCKET_EVENTS.TEAM_CREATED]: {
-    roomId: string;
-    team: { id: string; name: string; players: string[] };
-  };
-  [SOCKET_EVENTS.TEAM_DELETED]: { roomId: string; teamId: string };
-  [SOCKET_EVENTS.TEAM_UPDATED]: {
-    roomId: string;
-    team: { id: string; name: string; players: string[] } | null;
-  };
+  [SOCKET_EVENTS.ROOM_MEMBERS_UPDATE]: { room: Room };
+  [SOCKET_EVENTS.ROOM_STARTED]: { room: Room };
+  [SOCKET_EVENTS.TEAM_CREATED]: { room: Room };
+  [SOCKET_EVENTS.TEAM_DELETED]: { room: Room };
+  [SOCKET_EVENTS.TEAM_UPDATED]: { room: Room };
 }

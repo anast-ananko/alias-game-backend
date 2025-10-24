@@ -8,7 +8,7 @@ export type RoomPhase = 'waiting' | 'inGame' | 'finished';
 
 @Schema({ timestamps: true, versionKey: false })
 export class Room {
-   _id?: Types.ObjectId;
+  _id?: Types.ObjectId;
   @Prop({ required: true, trim: true, maxlength: 80 })
   name: string;
 

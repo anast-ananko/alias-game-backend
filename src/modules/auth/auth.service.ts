@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import * as crypto from 'crypto';
 import { User } from '../../infra/database/schemas/user.schema';
 import * as bcrypt from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
@@ -64,9 +65,7 @@ export class AuthService {
   }
 
   // --- Login ---
-  async login(
-    loginDto: LoginDto,
-  ): Promise<{ token: string; message: string }> {
+  async login(loginDto: LoginDto): Promise<{ accessToken: string; refreshToken: string; message: string }> {
     const { usernameOrEmail, password } = loginDto;
 
     // Check if the input is an email
@@ -88,11 +87,26 @@ export class AuthService {
       );
     }
 
-    // Generate JWT token
-    const token = this.jwtService.sign({ id: user._id });
+    const accessToken = this.jwtService.sign({ id: user._id });
+
+    const refreshToken = crypto.randomBytes(64).toString('hex');
+    const refreshTokenHash = crypto
+      .createHash('sha256')
+      .update(refreshToken)
+      .digest('hex');
+
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000); // 30 days
+
+    user.refreshTokens.push({
+      tokenHash: refreshTokenHash,
+      expiresAt,
+      createdAt: new Date(),
+    });
+    await user.save();
 
     return {
-      token,
+      accessToken,
+      refreshToken,
       message: `Welcome back, ${user.username}!`,
     };
   }

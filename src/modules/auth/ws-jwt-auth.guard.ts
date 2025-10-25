@@ -11,17 +11,17 @@ export class WsJwtAuthGuard implements CanActivate {
     const token = client.handshake.query.token as string;
 
     if (!token) {
-      client.emit('error', { message: 'Authentication token missing' });
+      client.emit('ws-error', { message: 'Authentication token missing' });
       return false;
     }
 
     try {
       const payload = this.jwtService.verify(token);
-      client.data.user = payload; 
+      client.data.user = payload;
       return true;
     } catch (err) {
-      console.error('JWT verification failed:', err); 
-      client.emit('error', { message: 'Invalid authentication token' });
+      console.error('JWT verification failed:', err);
+      client.emit('ws-error', { message: 'Invalid authentication token' });
       return false;
     }
   }

@@ -37,7 +37,7 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Invalid credentials.' })
   @ApiResponse({ status: 500, description: 'Unexpected server error.' })
   @Post('/login')
-  login(@Body() loginDto: LoginDto): Promise<{ token: string; message: string }> {
+  login(@Body() loginDto: LoginDto): Promise<LoginResponseDto> {
     return this.authService.login(loginDto);
   }
 }

@@ -65,7 +65,9 @@ export class AuthService {
   }
 
   // --- Login ---
-  async login(loginDto: LoginDto): Promise<{ accessToken: string; refreshToken: string; message: string }> {
+  async login(
+    loginDto: LoginDto,
+  ): Promise<{ accessToken: string; refreshToken: string; message: string }> {
     const { usernameOrEmail, password } = loginDto;
 
     // Check if the input is an email
@@ -87,7 +89,11 @@ export class AuthService {
       );
     }
 
-    const accessToken = this.jwtService.sign({ id: user._id });
+    const accessToken = this.jwtService.sign({
+      id: user._id,
+      username: user.username,
+      email: user.email,
+    });
 
     const refreshToken = crypto.randomBytes(64).toString('hex');
     const refreshTokenHash = crypto

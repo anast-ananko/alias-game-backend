@@ -1,17 +1,17 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument } from 'mongoose';
+import { HydratedDocument, Types } from 'mongoose';
 
 export type UserDocument = HydratedDocument<User>;
 
 @Schema({ _id: false, timestamps: false })
 class RefreshToken {
-  @Prop({ required: true }) 
+  @Prop({ required: true })
   tokenHash: string; // store hash
 
-  @Prop({ required: true }) 
+  @Prop({ required: true })
   expiresAt: Date;
 
-  @Prop({ default: Date.now }) 
+  @Prop({ default: Date.now })
   createdAt: Date;
 }
 const RefreshTokenSchema = SchemaFactory.createForClass(RefreshToken);
@@ -50,7 +50,6 @@ export class User {
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
-
 
 // UserSchema.index({ email: 1 }, { unique: true });
 // UserSchema.index({ username: 1 }, { unique: true });

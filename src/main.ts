@@ -16,6 +16,13 @@ async function bootstrap(): Promise<void> {
 
   const cfg = app.get(ConfigService);
   const port = cfg.getOrThrow<number>('app.port');
+
+  app.enableCors({
+    origin: (origin, callback) => {
+      callback(null, true); // разрешает любой origin
+    },
+    credentials: true, // разрешает куки
+  });
   // const redisHost = cfg.get<string>('REDIS_HOST') ?? 'localhost';
   // const redisPort = cfg.get<number>('REDIS_PORT') ?? 6379;
 

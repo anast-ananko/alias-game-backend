@@ -12,6 +12,7 @@ import { ChatService } from './chat.service';
 import { ChatController } from './chat.controller';
 import { ChatGateway } from './chat.gateway';
 import { RoomModule } from '../room/room.module';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { RoomModule } from '../room/room.module';
       { name: User.name, schema: UserSchema },
     ]),
     RoomModule,
+    AuthModule,
   ],
   providers: [ChatService, ChatGateway],
   controllers: [ChatController],

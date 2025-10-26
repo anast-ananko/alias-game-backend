@@ -3,7 +3,7 @@ import { registerAs } from '@nestjs/config';
 export const appConfig = registerAs('app', () => {
   const port = parseInt(process.env.PORT ?? '3000', 10);
   const jwtSecret = process.env.JWT_SECRET!;
-  const jwtExpires = process.env.JWT_EXPIRES ?? '900s';
+  const jwtRefreshExpires = process.env.JWT_REFRESH_EXPIRES ?? '7d';
 
   const mongoUri =
     process.env.MONGO_URI ??
@@ -13,7 +13,16 @@ export const appConfig = registerAs('app', () => {
     process.env.REDIS_URL ??
     `redis://${process.env.REDIS_HOST ?? 'localhost'}:${process.env.REDIS_PORT ?? '6379'}`;
 
-  return { port, jwtSecret, jwtExpires, mongoUri, redisUrl };
+  const frontendUrl = process.env.FRONTEND_URL;
+
+  return {
+    port,
+    jwtSecret,
+    jwtRefreshExpires,
+    mongoUri,
+    redisUrl,
+    frontendUrl,
+  };
 });
 
 export type AppConfigShape = ReturnType<typeof appConfig>;

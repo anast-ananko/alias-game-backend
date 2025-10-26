@@ -1,13 +1,13 @@
 import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Socket } from 'socket.io';
+import { AuthenticatedSocket, JwtPayload } from '../interfaces';
 
 @Injectable()
 export class WsJwtAuthGuard implements CanActivate {
   constructor(private readonly jwtService: JwtService) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const client: Socket = context.switchToWs().getClient<Socket>();
+    const client = context.switchToWs().getClient<AuthenticatedSocket>();
     const token = client.handshake.query.token as string;
 
     if (!token) {
@@ -16,11 +16,11 @@ export class WsJwtAuthGuard implements CanActivate {
     }
 
     try {
-      const payload = this.jwtService.verify(token);
-      client.data.user = payload; 
+      const payload = this.jwtService.verify<JwtPayload>(token);
+      client.data.user = payload;
       return true;
     } catch (err) {
-      console.error('JWT verification failed:', err); 
+      console.error('JWT verification failed:', err);
       client.emit('error', { message: 'Invalid authentication token' });
       return false;
     }

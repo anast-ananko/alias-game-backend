@@ -1,23 +1,16 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument } from 'mongoose';
+import { HydratedDocument, Types } from 'mongoose';
+import { Role } from 'src/shared/roles';
 
 export type UserDocument = HydratedDocument<User>;
 
-@Schema({ _id: false, timestamps: false })
-class RefreshToken {
-  @Prop({ required: true }) 
-  tokenHash: string; // store hash
-
-  @Prop({ required: true }) 
-  expiresAt: Date;
-
-  @Prop({ default: Date.now }) 
-  createdAt: Date;
-}
-const RefreshTokenSchema = SchemaFactory.createForClass(RefreshToken);
+const DEFAULT_AVATAR_URL =
+  'https://i.pinimg.com/736x/0b/b2/3c/0bb23c732d4fe077c29c52367860f87d.jpg';
 
 @Schema({ timestamps: true })
 export class User {
+  readonly _id?: Types.ObjectId;
+
   @Prop({
     required: true,
     unique: true,
@@ -36,6 +29,11 @@ export class User {
   })
   username: string;
 
+  @Prop({
+    default: DEFAULT_AVATAR_URL,
+  })
+  avatarUrl: string;
+
   @Prop({ required: true })
   passwordHash: string;
 
@@ -45,12 +43,14 @@ export class User {
   @Prop({ default: 0, min: 0 })
   totalWins: number;
 
-  @Prop({ type: [RefreshTokenSchema], default: [] })
-  refreshTokens: RefreshToken[];
+  @Prop({ default: Role.User, enum: Role })
+  role: Role;
+
+  @Prop({ default: null })
+  refreshToken: string;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
-
 
 // UserSchema.index({ email: 1 }, { unique: true });
 // UserSchema.index({ username: 1 }, { unique: true });

@@ -122,10 +122,6 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     // Send to the specific room only
     this.server
       .to(createMessageDto.roomId)
-      .emit(SOCKET_EVENTS['CHAT_MESSAGE'], {
-        content: message.content,
-        userId: user.id,
-        timestamp: new Date().toISOString(),
-      });
+      .emit(SOCKET_EVENTS['CHAT_MESSAGE'], message);
   }
 }

@@ -1,4 +1,5 @@
 import * as dotenv from 'dotenv';
+import cookieParser from 'cookie-parser';
 dotenv.config();
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
@@ -11,18 +12,22 @@ import { ConfigService } from '@nestjs/config';
 // import { Server, ServerOptions } from 'socket.io';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule, { cors: true });
+  const app = await NestFactory.create(AppModule);
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 
   const cfg = app.get(ConfigService);
   const port = cfg.getOrThrow<number>('app.port');
+  const frontendUrl = cfg.getOrThrow<string>('FRONTEND_URL');
 
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-call
+  app.use(cookieParser());
   app.enableCors({
-    origin: (origin, callback) => {
-      callback(null, true); // разрешает любой origin
-    },
-    credentials: true, // разрешает куки
+    // origin: frontendUrl,
+    // temporary solution to enable local debugging
+    origin: (origin, callback) => callback(null, true), 
+    credentials: true, // allow cookies to be sent
   });
+
   // const redisHost = cfg.get<string>('REDIS_HOST') ?? 'localhost';
   // const redisPort = cfg.get<number>('REDIS_PORT') ?? 6379;
 

@@ -9,9 +9,9 @@ import {
 import { ApiOperation, ApiResponse } from '@nestjs/swagger';
 
 import { UsersService } from './users.service';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { UpdatePasswordDto } from './dto/update-password.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { JwtAuthGuard } from '../auth/guards';
 
 interface AuthRequest extends Request {
   user: {

@@ -6,7 +6,7 @@ import {
   MinLength,
   IsOptional,
 } from 'class-validator';
-import { Role } from '../../../shared/roles/role.enum';
+import { Role } from 'src/shared/roles';
 
 export class SignUpDto {
   @ApiProperty({
@@ -49,5 +49,5 @@ export class SignUpDto {
   })
   @IsOptional()
   @IsString()
-  readonly roles: Role;
+  readonly role: Role;
 }

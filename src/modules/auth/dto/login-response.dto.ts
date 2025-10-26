@@ -1,12 +1,3 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { SignUpResponseDto } from './signup-response.dto';
 
-export class LoginResponseDto {
-  @ApiProperty()
-  accessToken: string;
-
-  @ApiProperty()
-  refreshToken: string;
-
-  @ApiProperty()
-  message: string;
-}
+export class LoginResponseDto extends SignUpResponseDto {}

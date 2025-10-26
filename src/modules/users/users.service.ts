@@ -17,9 +17,13 @@ export class UsersService {
     @InjectModel(User.name) private readonly userModel: Model<User>,
   ) {}
 
-  // async findByEmail(email: string) {
-  //   return this.userModel.findOne({ email: email.toLowerCase() });
-  // }
+  async findByEmail(email: string) {
+    return this.userModel.findOne({ email: email.toLowerCase() });
+  }
+
+  async findById(id: string) {
+    return this.userModel.findById(id);
+  }
 
   async getById(id: string): Promise<User> {
     const user = await this.userModel

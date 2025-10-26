@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, MinLength } from 'class-validator';
+import { IsNotEmpty, IsString } from 'class-validator';
 
 export class LoginDto {
   @ApiProperty({
@@ -13,11 +13,8 @@ export class LoginDto {
   @ApiProperty({
     description: 'Password for the user account',
     example: 'password123',
-    minLength: 6,
   })
   @IsNotEmpty({ message: 'This field is required.' })
   @IsString()
-  @MinLength(6, { message: 'Password must be at least 6 characters long.' })
   readonly password: string;
 }
-

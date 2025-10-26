@@ -6,19 +6,21 @@ import {
   HttpStatus,
   Param,
   Req,
-  // UseGuards,
+  UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
-import { ChatService } from './chat.service';
 import { ApiOperation, ApiResponse } from '@nestjs/swagger';
+
+import { JwtAuthGuard } from '../auth/guards';
+import { ChatService } from './chat.service';
 import { ChatMessageDto } from './dto/chat-message.dto';
-// import { AuthGuard } from '@nestjs/passport';
-import type { Request } from 'express';
+import type { RequestWithUser } from '../auth/interfaces';
 
 @Controller('chat')
 export class ChatController {
   constructor(private readonly chatService: ChatService) {}
 
-  // @UseGuards(AuthGuard('jwt'))
+  @UseGuards(JwtAuthGuard)
   @Get(':roomId/messages')
   @ApiOperation({ summary: 'Get room message history' })
   @ApiResponse({
@@ -26,13 +28,18 @@ export class ChatController {
     description: 'List of all message history',
     type: [ChatMessageDto],
   })
-  async getRoomMessages(@Param('roomId') roomId: string, @Req() req: Request) {
-    // console.log(req);
-    // const user = req.user;
-    const user = { id: '68f697e843cbc48a30dc1c97' };
+  async getRoomMessages(
+    @Param('roomId') roomId: string,
+    @Req() req: RequestWithUser,
+  ) {
+    const user = req.user;
+
+    if (!user || !user._id) {
+      throw new UnauthorizedException('User not found in request');
+    }
 
     try {
-      const isMember = await this.chatService.isUserInRoom(user.id, roomId);
+      const isMember = await this.chatService.isUserInRoom(user._id, roomId);
 
       if (!isMember) {
         throw new ForbiddenException(
@@ -47,6 +54,10 @@ export class ChatController {
       if (error instanceof Error) {
         throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
       }
+      throw new HttpException(
+        'Unknown error',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 }

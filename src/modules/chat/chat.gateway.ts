@@ -10,16 +10,15 @@ import {
   WsException,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-// import { JwtService } from '@nestjs/jwt';
+import { JwtService } from '@nestjs/jwt';
 import { SOCKET_EVENTS } from 'src/shared/types/socket-events';
 import { ChatService } from './chat.service';
 import { CreateMessageDto } from './dto/create-message.dto';
 import { RoomService } from '../room/room.service';
-
-interface AuthPayload {
-  id: string;
-  email: string;
-}
+import { JwtPayload } from '../auth/interfaces';
+import { InjectModel } from '@nestjs/mongoose';
+import { User } from 'src/infra/database/schemas';
+import { Model } from 'mongoose';
 
 interface AuthenticatedSocket extends Socket {
   handshake: Socket['handshake'] & {
@@ -28,21 +27,25 @@ interface AuthenticatedSocket extends Socket {
     };
   };
   data: {
-    user?: AuthPayload;
+    user?: JwtPayload;
   };
 }
 
 @WebSocketGateway({
   cors: {
     origin: '*',
+    credentials: true,
   },
+  transports: ['websocket'],
 })
 @Injectable()
 export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   constructor(
+    @InjectModel(User.name)
+    private userModel: Model<User>,
     private readonly chatService: ChatService,
     private readonly roomService: RoomService,
-    // private readonly jwtService: JwtService,
+    private readonly jwtService: JwtService,
   ) {}
 
   private readonly logger = new Logger(ChatGateway.name);
@@ -55,44 +58,33 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
    */
   async handleConnection(@ConnectedSocket() socket: AuthenticatedSocket) {
     try {
-      // const token = socket.handshake.auth?.token;
-      const token = socket.handshake.query?.token;
+      const token = socket.handshake.query?.token as string;
 
       if (!token) {
         throw new WsException('Missing auth token');
       }
 
-      // const payload = this.jwtService.verify<AuthPayload>(token);
-      // for testing
-      const payload =
-        token === 'YOUR_JWT_TOKEN'
-          ? {
-              id: '68f697e843cbc48a30dc1c97',
-              email: 'johndoe@example.com',
-            }
-          : {
-              id: '68f6995a43cbc48a30dc1c99',
-              email: 'janedoe@example.com',
-            };
+      const payload = await this.jwtService.verifyAsync<JwtPayload>(token);
+
+      // Attach user to socket
       socket.data.user = payload;
 
-      this.logger.log(`✅ User connected: ${payload.id}`);
+      this.logger.log(`✅ User connected: ${payload.sub}`);
 
-      const room = await this.roomService.getRoomByUserId(payload.id);
+      const room = await this.roomService.getRoomByUserId(payload.sub);
 
       if (room) {
         await socket.join(room._id.toString());
       }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
-
       this.logger.warn(`❌ Unauthorized socket connection: ${message}`);
       socket.disconnect(true);
     }
   }
 
   handleDisconnect(@ConnectedSocket() socket: AuthenticatedSocket): void {
-    const userId = socket.data?.user?.id ?? 'unknown';
+    const userId = socket.data?.user?.sub ?? 'unknown';
     this.logger.log(`🔌 User disconnected: ${userId}`);
   }
 
@@ -101,11 +93,12 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @MessageBody() createMessageDto: CreateMessageDto,
     @ConnectedSocket() socket: AuthenticatedSocket,
   ) {
-    const user = socket.data.user;
-    if (!user) throw new WsException('Unauthorized');
+    const userPayload = socket.data.user;
+    if (!userPayload) throw new WsException('Unauthorized');
 
+    // ✅ Check if user is a member of the room
     const isMember = await this.chatService.isUserInRoom(
-      user.id,
+      userPayload.sub,
       createMessageDto.roomId,
     );
     if (!isMember) {
@@ -114,14 +107,29 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       );
     }
 
+    // ✅ Create the message
     const message = await this.chatService.createMessage({
       ...createMessageDto,
-      userId: user.id,
+      userId: userPayload.sub,
     });
 
-    // Send to the specific room only
+    const fullUser = await this.userModel.findById(userPayload.sub);
+
+    if (!fullUser) {
+      throw new WsException('User not found');
+    }
+
     this.server
       .to(createMessageDto.roomId)
-      .emit(SOCKET_EVENTS['CHAT_MESSAGE'], message);
+      .emit(SOCKET_EVENTS['CHAT_MESSAGE'], {
+        content: message.content,
+        user: {
+          _id: String(fullUser._id),
+          username: fullUser.username,
+          avatarUrl: fullUser.avatarUrl,
+          role: fullUser.role,
+        },
+        createdAt: new Date().toISOString(),
+      });
   }
 }

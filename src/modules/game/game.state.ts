@@ -1,64 +1,70 @@
 import { Injectable } from '@nestjs/common';
 
-// In-memory round store (singleton)
-type RoundEvent = {
+export type RoundEvent = {
   ts: number;
   teamId: string;
   result: 'correct' | 'skip' | 'forbidden';
   delta: number;
-  wordText?: string | null;
+  wordText: string | null;
 };
 
 type RoundState = {
-  scores: Map<string, number>;
+  scores: Map<string, number>; // teamId -> delta sum (this round)
   events: RoundEvent[];
 };
 
 @Injectable()
 export class GameStateStore {
   // roomId -> roundNumber -> RoundState
-  private rounds = new Map<string, Map<number, RoundState>>();
+  private store = new Map<string, Map<number, RoundState>>();
 
-  ensureRound(roomId: string, round: number, teamIds: string[]) {
-    let roomMap = this.rounds.get(roomId);
-    if (!roomMap) {
-      roomMap = new Map();
-      this.rounds.set(roomId, roomMap);
-    }
-    if (!roomMap.has(round)) {
-      const scores = new Map<string, number>();
-      for (const id of teamIds) scores.set(id, 0);
-      roomMap.set(round, { scores, events: [] });
-    }
-    return roomMap.get(round)!;
+  private initRound(roomId: string, roundNumber: number, teamIds: string[]) {
+    const scores = new Map<string, number>();
+    teamIds.forEach((id) => scores.set(id, 0));
+    return { scores, events: [] } as RoundState;
   }
 
-  getRound(roomId: string, round: number) {
-    return this.rounds.get(roomId)?.get(round) || null;
+  ensureRound(roomId: string, roundNumber: number, teamIds: string[]) {
+    let rounds = this.store.get(roomId);
+    if (!rounds) {
+      rounds = new Map();
+      this.store.set(roomId, rounds);
+    }
+    let round = rounds.get(roundNumber);
+    if (!round) {
+      round = this.initRound(roomId, roundNumber, teamIds);
+      rounds.set(roundNumber, round);
+    }
+    return round;
+  }
+
+  resetRound(roomId: string, roundNumber: number, teamIds: string[]) {
+    let rounds = this.store.get(roomId);
+    if (!rounds) {
+      rounds = new Map();
+      this.store.set(roomId, rounds);
+    }
+    const round = this.initRound(roomId, roundNumber, teamIds);
+    rounds.set(roundNumber, round);
   }
 
   addDelta(
     roomId: string,
-    round: number,
+    roundNumber: number,
     teamId: string,
     delta: number,
     event: RoundEvent,
   ) {
-    const state = this.rounds.get(roomId)?.get(round);
-    if (!state) return;
-    state.scores.set(teamId, (state.scores.get(teamId) || 0) + delta);
-    state.events.push(event);
+    const round = this.ensureRound(roomId, roundNumber, []);
+    round.scores.set(teamId, (round.scores.get(teamId) ?? 0) + delta);
+    round.events.push(event);
   }
 
-  resetRound(roomId: string, round: number, teamIds: string[]) {
-    const rm = this.rounds.get(roomId) ?? new Map<number, RoundState>();
-    const scores = new Map<string, number>();
-    for (const id of teamIds) scores.set(id, 0);
-    rm.set(round, { scores, events: [] });
-    this.rounds.set(roomId, rm);
+  getRound(roomId: string, roundNumber: number) {
+    return this.store.get(roomId)?.get(roundNumber) ?? null;
   }
 
   clearRoom(roomId: string) {
-    this.rounds.delete(roomId);
+    this.store.delete(roomId);
   }
 }

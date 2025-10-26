@@ -21,6 +21,7 @@ import { RemoveUserFromTeamDto } from './dto/remove-user-from-team.dto';
 import { StartRoomDto } from './dto/start-room.dto';
 import { SOCKET_EVENTS } from '../../shared/socket/socket-events';
 import { WebSocketExceptionsFilter } from '../../common/filters/ws-global-exception.filter';
+import { RoomRealtimeService } from './room-realtime.service';
 
 @WebSocketGateway({ cors: true })
 @UseFilters(new WebSocketExceptionsFilter())
@@ -29,9 +30,13 @@ export class RoomGateway
 {
   @WebSocketServer() server: Server;
 
-  constructor(private readonly roomService: RoomService) {}
+  constructor(
+    private readonly roomService: RoomService,
+    private readonly realtime: RoomRealtimeService,
+  ) {}
 
   afterInit() {
+    this.realtime.setServer(this.server);
     console.log('RoomGateway initialized');
   }
 
@@ -125,6 +130,13 @@ export class RoomGateway
       room,
     });
 
+    // Also GAME_STARTED on the same channel
+    if (room.activeGameId) {
+      this.realtime.gameStarted(dto.roomId, {
+        roomId: room._id.toString(),
+        gameId: room.activeGameId.toString(),
+      });
+    }
     return room;
   }
 }

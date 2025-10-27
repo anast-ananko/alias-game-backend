@@ -4,169 +4,224 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-// import { Types } from 'mongoose';
+import { Model, Types } from 'mongoose';
+import { Game } from '../../infra/database/schemas/game.schema';
+import { Room } from '../../infra/database/schemas/room.schema';
+import { RoomRealtimeService } from '../room/room-realtime.service';
+import { TimerService } from './timer.service';
 
-import { Game } from 'src/infra/database/schemas/game.schema';
-import { Room } from 'src/infra/database/schemas/room.schema';
-import { GameStateStore } from './game.state';
-import { SubmitResultDto } from './dto/submit-result.dto';
+type TeamLean = {
+  id: string; // matches your subdoc schema
+  name: string;
+  score: number;
+  players: Types.ObjectId[];
+};
 
-// function oid(id: string) {
-//   if (!Types.ObjectId.isValid(id)) throw new BadRequestException('Invalid id');
-//   return new Types.ObjectId(id);
-// }
+type GameLean = {
+  _id: Types.ObjectId;
+  roomId: Types.ObjectId;
+  currentRound: number;
+  maxRounds: number;
+  isFinished: boolean;
+  teams: TeamLean[];
+};
+
+type RoomLean = {
+  _id: Types.ObjectId;
+  name: string;
+  members: Types.ObjectId[];
+  phase: 'waiting' | 'inGame' | 'finished';
+  activeGameId: Types.ObjectId | null;
+  createdBy: Types.ObjectId;
+  teams: TeamLean[];
+};
 
 @Injectable()
 export class GameService {
   constructor(
     @InjectModel(Game.name) private readonly gameModel: Model<Game>,
     @InjectModel(Room.name) private readonly roomModel: Model<Room>,
-    private readonly state: GameStateStore,
+    private readonly realtime: RoomRealtimeService,
+    private readonly timers: TimerService,
   ) {}
 
-  private async getGameByRoomOrThrow(roomId: string) {
-    const room = await this.roomModel.findById(roomId).lean().exec();
+  /** Helper: fetch active game (typed, lean) */
+  private async getActiveGame(roomId: string) {
+    const room = await this.roomModel.findById(roomId).lean<RoomLean>().exec();
     if (!room) throw new NotFoundException('Room not found');
     if (!room.activeGameId)
-      throw new NotFoundException('No active game in room');
+      throw new BadRequestException('No active game in room');
 
-    const game = await this.gameModel.findById(room.activeGameId).lean().exec();
+    const game = await this.gameModel
+      .findById(room.activeGameId)
+      .lean<GameLean>()
+      .exec();
     if (!game) throw new NotFoundException('Game not found');
+
     return { room, game };
   }
 
-  async getState(roomId: string) {
-    const { game } = await this.getGameByRoomOrThrow(roomId);
+  /** GET /rooms/:roomId/game */
+  async getGame(roomId: string) {
+    const { game } = await this.getActiveGame(roomId);
+    // return a safe view
     return {
-      roomId,
       gameId: String(game._id),
+      roomId: String(game.roomId),
       currentRound: game.currentRound,
       maxRounds: game.maxRounds,
       isFinished: game.isFinished,
       teams: game.teams.map((t) => ({
-        id: t._id,
+        id: t.id,
         name: t.name,
-        players: t.players.map(String),
         score: t.score,
+        players: t.players.map(String),
       })),
     };
   }
 
-  async startNextRound(roomId: string) {
-    const { game } = await this.getGameByRoomOrThrow(roomId);
-    if (game.isFinished) throw new BadRequestException('Game already finished');
-
+  /** POST /rooms/:roomId/game/rounds/start  (or .../rounds) */
+  async startRound(roomId: string) {
+    const { game } = await this.getActiveGame(roomId);
+    if (game.isFinished) throw new BadRequestException('Game finished');
     if (game.currentRound >= game.maxRounds) {
-      throw new BadRequestException(
-        'Max rounds reached—finish the game instead',
-      );
+      throw new BadRequestException('Max rounds reached—finish the game');
     }
 
     const next = game.currentRound + 1;
-    await this.gameModel
-      .updateOne({ _id: game._id }, { $set: { currentRound: next } })
+    const updated = await this.gameModel
+      .findOneAndUpdate(
+        { _id: game._id, isFinished: false },
+        { $set: { currentRound: next } },
+        { new: true },
+      )
+      .lean<GameLean>()
       .exec();
 
-    // prepare in-memory round state
-    const teamIds: string[] = game.teams
-      .map((t) => t._id?.toString())
-      .filter((id): id is string => Boolean(id));
-    this.state.resetRound(roomId, next, teamIds);
-
-    return this.getState(roomId);
-  }
-
-  async getRound(roomId: string, roundNumber: number) {
-    const { game } = await this.getGameByRoomOrThrow(roomId);
-
-    if (roundNumber < 1 || roundNumber > game.maxRounds) {
-      throw new BadRequestException('Invalid round number');
-    }
-
-    // ensure a round state exists (especially if server just restarted)
-    const teamIds: string[] = game.teams
-      .map((t) => t._id?.toString())
-      .filter((id): id is string => Boolean(id));
-    const st = this.state.ensureRound(roomId, roundNumber, teamIds);
-
+    this.realtime.roundStarted(roomId, { round: updated!.currentRound });
     return {
       roomId,
-      roundNumber,
-      scores: Object.fromEntries(st.scores.entries()),
-      events: st.events,
+      currentRound: updated!.currentRound,
+      maxRounds: updated!.maxRounds,
     };
   }
 
-  async submitResult(
-    roomId: string,
-    roundNumber: number,
-    dto: SubmitResultDto,
-  ) {
-    const { game } = await this.getGameByRoomOrThrow(roomId);
-    if (game.isFinished) throw new BadRequestException('Game already finished');
-
-    if (roundNumber !== game.currentRound) {
-      throw new BadRequestException('You can only submit to the current round');
+  /** POST /rooms/:roomId/game/turns/start */
+  async startTurn(roomId: string, teamId: string, durationSeconds: number) {
+    const { game } = await this.getActiveGame(roomId);
+    if (!game.teams.some((t) => t.id === teamId)) {
+      throw new BadRequestException('Unknown team');
     }
 
-    const team = game.teams.find(
-      (t) => t._id && t._id.toString() === dto.teamId,
-    );
-    if (!team) throw new NotFoundException('Team not found in this game');
-
-    // Map result -> delta (tweak if you want)
-    const map = { correct: +1, skip: 0, forbidden: -1 };
-    const delta =
-      typeof dto.overrideDelta === 'number'
-        ? dto.overrideDelta
-        : map[dto.result];
-
-    // 1) persist team total in Mongo (only if delta != 0)
-    if (delta !== 0) {
-      const updated = await this.gameModel
-        .findOneAndUpdate(
-          { _id: game._id, 'teams.id': dto.teamId },
-          { $inc: { 'teams.$.score': delta } },
-          { new: true },
-        )
-        .lean();
-      if (!updated) throw new NotFoundException('Failed to update team score');
-    }
-
-    // 2) update in-memory round scores and append event
-    const teamIds: string[] = game.teams
-      .map((t) => t._id?.toString())
-      .filter((id): id is string => Boolean(id));
-    this.state.ensureRound(roomId, roundNumber, teamIds);
-    this.state.addDelta(roomId, roundNumber, dto.teamId, delta, {
-      ts: Date.now(),
-      teamId: dto.teamId,
-      result: dto.result,
-      delta,
-      wordText: dto.wordText ?? null,
+    const endsAt = new Date(Date.now() + durationSeconds * 1000).toISOString();
+    this.timers.startTurn(roomId, durationSeconds * 1000, () => {
+      this.realtime.turnEnded(roomId, {
+        teamId,
+        round: game.currentRound,
+        reason: 'timeout',
+      });
     });
 
-    // return round snapshot
-    return this.getRound(roomId, roundNumber);
+    this.realtime.turnStarted(roomId, {
+      teamId,
+      endsAt,
+      round: game.currentRound,
+    });
+
+    return { teamId, endsAt, round: game.currentRound };
   }
 
+  /** POST /rooms/:roomId/game/turns/end */
+  async endTurn(roomId: string, teamId: string) {
+    const { game } = await this.getActiveGame(roomId);
+    if (!game.teams.some((t) => t.id === teamId)) {
+      throw new BadRequestException('Unknown team');
+    }
+    this.timers.stopTurn(roomId);
+    this.realtime.turnEnded(roomId, {
+      teamId,
+      round: game.currentRound,
+      reason: 'manual',
+    });
+    return { ok: true };
+  }
+
+  /** POST /rooms/:roomId/game/submit */
+  async submitResult(
+    roomId: string,
+    teamId: string,
+    result: 'correct' | 'skip' | 'forbidden',
+    overrideDelta?: number,
+    wordText?: string,
+  ) {
+    const { game } = await this.getActiveGame(roomId);
+    if (game.isFinished) throw new BadRequestException('Game already finished');
+    if (!game.teams.some((t) => t.id === teamId)) {
+      throw new BadRequestException('Unknown team');
+    }
+
+    const map = { correct: +1, skip: 0, forbidden: -1 } as const;
+    const delta =
+      typeof overrideDelta === 'number' ? overrideDelta : map[result];
+
+    if (delta !== 0) {
+      // atomic team score update
+      const ok = await this.gameModel
+        .updateOne(
+          { _id: game._id, 'teams.id': teamId, isFinished: false },
+          { $inc: { 'teams.$.score': delta } },
+        )
+        .exec();
+
+      if (ok.matchedCount === 0) {
+        throw new NotFoundException('Failed to update team score');
+      }
+    }
+
+    // read back only the team’s new score
+    const fresh = await this.gameModel
+      .findById(game._id, { teams: 1 })
+      .lean<GameLean>()
+      .exec();
+
+    const t = fresh!.teams.find((t) => t.id === teamId)!;
+    const newScore = t.score;
+
+    // broadcast
+    this.realtime.scoreUpdated(roomId, { teamId, delta, newScore });
+
+    return {
+      roomId,
+      teamId,
+      delta,
+      newScore,
+      wordText: wordText ?? null,
+      round: game.currentRound,
+    };
+  }
+
+  /** GET /rooms/:roomId/game/scoreboard */
   async scoreboard(roomId: string) {
-    const { game } = await this.getGameByRoomOrThrow(roomId);
+    const { game } = await this.getActiveGame(roomId);
     const teams = game.teams
-      .map((t) => ({ id: t._id, name: t.name, score: t.score }))
+      .map((t) => ({ id: t.id, name: t.name, score: t.score }))
       .sort((a, b) => b.score - a.score);
     return { roomId, gameId: String(game._id), teams };
   }
 
-  async end(roomId: string) {
-    const { room, game } = await this.getGameByRoomOrThrow(roomId);
-    if (!game.isFinished) {
-      await this.gameModel
-        .updateOne({ _id: game._id }, { $set: { isFinished: true } })
-        .exec();
-    }
-    // mark room finished and clear activeGameId
+  /** POST /rooms/:roomId/game/end */
+  async endGame(roomId: string) {
+    const { room, game } = await this.getActiveGame(roomId);
+
+    const updated = await this.gameModel
+      .findByIdAndUpdate(
+        game._id,
+        { $set: { isFinished: true } },
+        { new: true, projection: { teams: 1 } },
+      )
+      .lean<GameLean>()
+      .exec();
+
     await this.roomModel
       .updateOne(
         { _id: room._id },
@@ -174,10 +229,11 @@ export class GameService {
       )
       .exec();
 
-    // optional: clear in-memory store
-    this.state.clearRoom(roomId);
-
-    return this.getState(roomId);
+    const finalScores = Object.fromEntries(
+      updated!.teams.map((t) => [t.id, t.score]),
+    );
+    this.realtime.gameEnded(roomId, { finalScores });
+    return { finalScores };
   }
 
   async getGameById(gameId: string) {

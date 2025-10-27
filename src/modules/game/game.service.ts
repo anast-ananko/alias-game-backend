@@ -9,6 +9,8 @@ import { Game } from '../../infra/database/schemas/game.schema';
 import { Room } from '../../infra/database/schemas/room.schema';
 import { RoomRealtimeService } from '../room/room-realtime.service';
 import { TimerService } from './timer.service';
+import { SimilarityService } from '../words/similarity.service';
+import { GuessDto } from './dto/guess.dto';
 
 type TeamLean = {
   id: string; // matches your subdoc schema
@@ -43,6 +45,7 @@ export class GameService {
     @InjectModel(Room.name) private readonly roomModel: Model<Room>,
     private readonly realtime: RoomRealtimeService,
     private readonly timers: TimerService,
+    private readonly similarity: SimilarityService,
   ) {}
 
   /** Helper: fetch active game (typed, lean) */
@@ -144,6 +147,60 @@ export class GameService {
       reason: 'manual',
     });
     return { ok: true };
+  }
+
+  /**
+   * Server-side referee for a spoken/typed guess.
+   * Uses SimilarityService to decide: 'correct' | 'forbidden' | 'wrong'
+   * Applies delta (+1/0/-1) and emits WORD_RESULT_SUBMITTED.
+   */
+  async judgeGuess(roomId: string, dto: GuessDto) {
+    const { game } = await this.getActiveGame(roomId);
+    if (game.isFinished) throw new BadRequestException('Game finished');
+
+    const team = game.teams.find((t) => t.id === dto.teamId);
+    if (!team) throw new BadRequestException('Unknown team');
+
+    let result: 'correct' | 'skip' | 'forbidden' = 'skip';
+    if (this.similarity.isDerivative(dto.wordText, dto.guessText)) {
+      result = 'forbidden';
+    } else if (this.similarity.isSimilar(dto.wordText, dto.guessText)) {
+      result = 'correct';
+    } else {
+      result = 'skip';
+    }
+
+    const map = { correct: +1, skip: 0, forbidden: -1 } as const;
+    const delta = map[result];
+
+    if (delta !== 0) {
+      const ok = await this.gameModel.updateOne(
+        { _id: game._id, 'teams.id': dto.teamId, isFinished: false },
+        { $inc: { 'teams.$.score': delta } },
+      );
+      if (ok.matchedCount === 0) {
+        throw new NotFoundException('Failed to update team score');
+      }
+    }
+
+    // Read back team score
+    const fresh = await this.gameModel
+      .findById(game._id, { teams: 1 })
+      .lean<{ teams: { id: string; score: number }[] }>()
+      .exec();
+    const newScore = fresh!.teams.find((t) => t.id === dto.teamId)!.score;
+
+    // Log round event in memory
+    this.realtime.wordResultSubmitted(roomId, {
+      teamId: dto.teamId,
+      round: game.currentRound,
+      result,
+      delta,
+      wordText: dto.wordText,
+      guessText: dto.guessText,
+    });
+
+    return { result, delta, newScore };
   }
 
   /** POST /rooms/:roomId/game/submit */

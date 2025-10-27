@@ -6,14 +6,14 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, Model } from 'mongoose';
 import { Word, WordDocument } from 'src/infra/database/schemas/word.schema';
+import { Game, GameDocument } from 'src/infra/database/schemas/game.schema';
 import { CreateWordDto } from './dto/create-word.dto';
-import { GameService } from '../game/game.service';
 
 @Injectable()
 export class WordsService {
   constructor(
     @InjectModel(Word.name) private readonly wordModel: Model<WordDocument>,
-    private readonly gameService: GameService,
+    @InjectModel(Game.name) private readonly gameModel: Model<GameDocument>,
   ) {}
 
   async findAll(category?: string, page = 1, limit = 20) {
@@ -48,8 +48,9 @@ export class WordsService {
     return this.wordModel.findById(created._id).select('-__v').lean().exec();
   }
 
+  // Uses Game model to read/update usedWords (no GameService)
   async findRandom(gameId: string, category?: string) {
-    const game = await this.gameService.getGameById(gameId);
+    const game = await this.gameModel.findById(gameId).exec();
 
     if (!game) throw new NotFoundException('Game not found');
 

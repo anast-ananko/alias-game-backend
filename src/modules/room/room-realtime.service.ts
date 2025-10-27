@@ -56,4 +56,18 @@ export class RoomRealtimeService {
   gameEnded(roomId: string, payload: { finalScores: Record<string, number> }) {
     this.to(roomId).emit(SOCKET_EVENTS.GAME_ENDED, payload);
   }
+
+  wordResultSubmitted(
+    roomId: string,
+    payload: {
+      teamId: string;
+      round: number;
+      result: 'correct' | 'skip' | 'forbidden';
+      delta: number;
+      wordText?: string;
+      guessText?: string;
+    },
+  ) {
+    this.to(roomId).emit(SOCKET_EVENTS.WORD_RESULT_SUBMITTED, payload);
+  }
 }

@@ -3,6 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { GameService } from './game.service';
 import { StartTurnDto } from './dto/start-turn.dto';
 import { SubmitResultDto } from './dto/submit-result.dto';
+import { GuessDto } from './dto/guess.dto';
 
 @ApiTags('Game')
 @Controller('rooms/:roomId/game')
@@ -27,6 +28,12 @@ export class GameController {
   @Post('turns/end')
   endTurn(@Param('roomId') roomId: string, @Body('teamId') teamId: string) {
     return this.game.endTurn(roomId, teamId);
+  }
+
+  // rooms/:roomId/game/guess
+  @Post('guess')
+  async judge(@Param('roomId') roomId: string, @Body() dto: GuessDto) {
+    return this.game.judgeGuess(roomId, dto);
   }
 
   @Post('submit')

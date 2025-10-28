@@ -15,13 +15,12 @@ import { JwtAuthGuard } from '../auth/guards';
 
 interface AuthRequest extends Request {
   user: {
-    id: string;
-    email?: string;
-    username?: string;
+    _id: string;
+    role: string;
   };
 }
 
-@Controller()
+@Controller('users')
 export class UsersController {
   constructor(private readonly users: UsersService) {}
 
@@ -33,7 +32,7 @@ export class UsersController {
     description: 'Current user profile returned successfully',
   })
   getMe(@Request() req: AuthRequest) {
-    return this.users.getById(req.user.id);
+    return this.users.getById(req.user._id);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -44,7 +43,7 @@ export class UsersController {
     description: 'User profile updated successfully',
   })
   updateMe(@Request() req: AuthRequest, @Body() dto: UpdateUserDto) {
-    return this.users.update(req.user.id, dto);
+    return this.users.update(req.user._id, dto);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -55,7 +54,7 @@ export class UsersController {
     @Request() req: AuthRequest,
     @Body() dto: UpdatePasswordDto,
   ) {
-    return this.users.updatePassword(req.user.id, dto);
+    return this.users.updatePassword(req.user._id, dto);
   }
 
   // Admin endpoints (ADMIN CRUD)

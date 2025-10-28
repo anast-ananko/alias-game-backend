@@ -28,7 +28,7 @@ export class UsersService {
   async getById(id: string): Promise<User> {
     const user = await this.userModel
       .findById(id)
-      .select('-passwordHash -refreshTokens');
+      .select('-passwordHash -refreshToken');
     if (!user) throw new NotFoundException(`User with id ${id} not found`);
 
     return user;

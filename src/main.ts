@@ -19,12 +19,11 @@ async function bootstrap(): Promise<void> {
   const port = cfg.getOrThrow<number>('app.port');
   const frontendUrl = cfg.getOrThrow<string>('FRONTEND_URL');
 
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-call
   app.use(cookieParser());
   app.enableCors({
     // origin: frontendUrl,
     // temporary solution to enable local debugging
-    origin: (origin, callback) => callback(null, true), 
+    origin: (origin, callback) => callback(null, true),
     credentials: true, // allow cookies to be sent
   });
 

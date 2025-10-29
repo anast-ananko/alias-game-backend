@@ -27,8 +27,14 @@ export class RoomService {
   }
 
   async getRoomById(id: string): Promise<Room> {
-    const room = await this.roomModel.findById(id).exec();
+    const room = await this.roomModel
+      .findById(id)
+      .populate('members', 'username email avatarUrl')
+      .populate('createdBy', 'username')
+      .populate('teams.players', 'username email')
+      .exec();
     if (!room) throw new NotFoundException(`Room with id ${id} not found`);
+
     return room;
   }
 
@@ -50,15 +56,16 @@ export class RoomService {
   }
 
   async leaveRoom(roomId: string, userId: string): Promise<Room> {
-    const room = await this.roomModel.findByIdAndUpdate(
-      roomId,
-      { $pull: { members: new Types.ObjectId(userId) } },
-      { new: true },
-    );
-
+    const room = await this.roomModel.findById(roomId).exec();
     if (!room) throw new NotFoundException(`Room with id ${roomId} not found`);
 
-    return room;
+    room.members = room.members.filter((m) => m.toString() !== userId);
+
+    room.teams.forEach((team) => {
+      team.players = team.players.filter((p) => p._id.toString() !== userId);
+    });
+
+    return room.save();
   }
 
   async createTeam(roomId: string, name: string): Promise<Room> {
@@ -173,6 +180,19 @@ export class RoomService {
       phase: { $ne: 'finished' },
     });
 
+    return room;
+  }
+
+  async getRoomWithFullDetails(roomId: string): Promise<Room> {
+    const room = await this.roomModel
+      .findById(roomId)
+      .populate('members', 'username email avatarUrl')
+      .populate('createdBy', 'username')
+      .populate('teams.players', 'username email')
+      .lean()
+      .exec();
+
+    if (!room) throw new NotFoundException(`Room ${roomId} not found`);
     return room;
   }
 }

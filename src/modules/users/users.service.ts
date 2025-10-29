@@ -1,12 +1,20 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, FilterQuery } from 'mongoose';
-import { User, UserDocument } from 'src/infra/database/schemas';
+import * as bcrypt from 'bcryptjs';
+
+import { User, UserDocument } from '../../infra/database/schemas';
+import { UpdateUserDto } from './dto/update-user.dto';
+import { UpdatePasswordDto } from './dto/update-password.dto';
 
 @Injectable()
 export class UsersService {
   constructor(
-    @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
+    @InjectModel(User.name) private readonly userModel: Model<User>,
   ) {}
 
   async findByEmail(email: string) {
@@ -15,6 +23,70 @@ export class UsersService {
 
   async findById(id: string) {
     return this.userModel.findById(id);
+  }
+
+  async getById(id: string): Promise<User> {
+    const user = await this.userModel
+      .findById(id)
+      .select('-passwordHash -refreshToken');
+    if (!user) throw new NotFoundException(`User with id ${id} not found`);
+
+    return user;
+  }
+
+  async update(id: string, dto: UpdateUserDto): Promise<User> {
+    const user = await this.userModel.findById(id);
+    if (!user) throw new NotFoundException(`User with id ${id} not found`);
+
+    if (dto.email) {
+      const existingEmailUser = await this.userModel.findOne({
+        email: dto.email,
+        _id: { $ne: id },
+      });
+      if (existingEmailUser)
+        throw new BadRequestException(`Email '${dto.email}' is already in use`);
+    }
+
+    if (dto.username) {
+      const existingUsernameUser = await this.userModel.findOne({
+        username: dto.username,
+        _id: { $ne: id },
+      });
+      if (existingUsernameUser)
+        throw new BadRequestException(
+          `Username '${dto.username}' is already taken`,
+        );
+    }
+
+    Object.assign(user, dto);
+    await user.save();
+
+    return user.toObject({ versionKey: false });
+  }
+
+  async updatePassword(
+    id: string,
+    dto: UpdatePasswordDto,
+  ): Promise<{ message: string }> {
+    const { currentPassword, newPassword } = dto;
+
+    const user = await this.userModel.findById(id);
+    if (!user) throw new NotFoundException(`User with id ${id} not found`);
+
+    const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!isMatch)
+      throw new BadRequestException('Current password is incorrect');
+
+    const isSame = await bcrypt.compare(newPassword, user.passwordHash);
+    if (isSame)
+      throw new BadRequestException(
+        'New password must differ from the old one',
+      );
+
+    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    await user.save();
+
+    return { message: 'Password updated successfully' };
   }
 
   // async create(data: {

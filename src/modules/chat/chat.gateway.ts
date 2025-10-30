@@ -58,25 +58,22 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
    */
   async handleConnection(@ConnectedSocket() socket: AuthenticatedSocket) {
     try {
-      const token = socket.handshake.query?.token as string;
+      const token = socket.handshake.auth?.token;
 
       if (!token) {
         throw new WsException('Missing auth token');
       }
 
       const payload = await this.jwtService.verifyAsync<JwtPayload>(token);
-
-      // Attach user to socket
       socket.data.user = payload;
 
       this.logger.log(`✅ User connected: ${payload.sub}`);
 
       const room = await this.roomService.getRoomByUserId(payload.sub);
-
       if (room) {
         await socket.join(room._id.toString());
       }
-    } catch (err: unknown) {
+    } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       this.logger.warn(`❌ Unauthorized socket connection: ${message}`);
       socket.disconnect(true);

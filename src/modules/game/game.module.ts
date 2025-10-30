@@ -6,6 +6,7 @@ import { GameService } from './game.service';
 // import { GameStateStore } from './game.state';
 import { RoomModule } from '../room/room.module'; // for RoomRealtimeService
 import { TimerService } from './timer.service';
+import { SimilarityService } from '../words/similarity.service';
 
 @Module({
   imports: [
@@ -16,7 +17,7 @@ import { TimerService } from './timer.service';
     forwardRef(() => RoomModule),
   ],
   controllers: [GameController],
-  providers: [GameService, TimerService],
+  providers: [GameService, TimerService, SimilarityService],
   exports: [GameService],
 })
 export class GameModule {}

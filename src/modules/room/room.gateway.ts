@@ -131,7 +131,7 @@ export class RoomGateway
     });
 
     // Also GAME_STARTED on the same channel
-    if (room.activeGameId) {
+    if (room._id && room.activeGameId) {
       this.realtime.gameStarted(dto.roomId, {
         roomId: room._id.toString(),
         gameId: room.activeGameId.toString(),

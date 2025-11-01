@@ -57,7 +57,7 @@ export class User {
   @Prop({ default: 0, min: 0 })
   totalWins: number;
 
-  @Prop({ default: Role.User, enum: Role })
+  @Prop({ type: String, default: Role.User, enum: Role })
   role: Role;
 
   @Prop({ default: null })

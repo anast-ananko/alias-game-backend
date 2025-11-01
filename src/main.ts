@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-unsafe-return */
+/* eslint-disable @typescript-eslint/no-unused-vars */
 import * as dotenv from 'dotenv';
 import cookieParser from 'cookie-parser';
 dotenv.config();
@@ -23,6 +25,7 @@ async function bootstrap(): Promise<void> {
   app.enableCors({
     // origin: frontendUrl,
     // temporary solution to enable local debugging
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-call
     origin: (origin, callback) => callback(null, true),
     credentials: true, // allow cookies to be sent
   });

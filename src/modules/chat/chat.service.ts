@@ -102,8 +102,6 @@ export class ChatService {
       throw new NotFoundException('Room not found');
     }
 
-    return room.members.some(
-      (memberId: Types.ObjectId) => memberId.toString() === userId,
-    );
+    return room.members.some(({ _id }) => _id.toString() === userId);
   }
 }

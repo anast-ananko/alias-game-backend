@@ -34,8 +34,12 @@ export class WordsService {
     };
   }
 
-  async findById(id: string) {
-    return this.wordModel.findById(id).lean().exec();
+  findById(id: string) {
+    return this.wordModel
+      .findById(id)
+      .select('_id text category')
+      .lean()
+      .exec();
   }
 
   async create(createWordDto: CreateWordDto) {
@@ -45,7 +49,11 @@ export class WordsService {
     const created = new this.wordModel(createWordDto);
     await created.save();
 
-    return this.wordModel.findById(created._id).select('-__v').lean().exec();
+    return this.wordModel
+      .findById(created._id)
+      .select('_id text category')
+      .lean()
+      .exec();
   }
 
   // Uses Game model to read/update usedWords (no GameService)
@@ -64,7 +72,11 @@ export class WordsService {
     }
 
     const randomIndex = Math.floor(Math.random() * count);
-    const word = await this.wordModel.findOne(filter).skip(randomIndex).exec();
+    const word = await this.wordModel
+      .findOne(filter)
+      .select('_id text category')
+      .skip(randomIndex)
+      .exec();
 
     if (!word) {
       throw new NotFoundException('Word not found');

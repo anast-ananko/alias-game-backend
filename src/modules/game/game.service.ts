@@ -13,7 +13,7 @@ import { SimilarityService } from '../words/similarity.service';
 import { GuessDto } from './dto/guess.dto';
 
 type TeamLean = {
-  id: string; // matches your subdoc schema
+  _id: string; // matches your subdoc schema
   name: string;
   score: number;
   players: Types.ObjectId[];
@@ -67,7 +67,6 @@ export class GameService {
   /** GET /rooms/:roomId/game */
   async getGame(roomId: string) {
     const { game } = await this.getActiveGame(roomId);
-    // return a safe view
     return {
       gameId: String(game._id),
       roomId: String(game.roomId),
@@ -75,7 +74,7 @@ export class GameService {
       maxRounds: game.maxRounds,
       isFinished: game.isFinished,
       teams: game.teams.map((t) => ({
-        id: t.id,
+        id: t._id,
         name: t.name,
         score: t.score,
         players: t.players.map(String),
@@ -112,7 +111,7 @@ export class GameService {
   /** POST /rooms/:roomId/game/turns/start */
   async startTurn(roomId: string, teamId: string, durationSeconds: number) {
     const { game } = await this.getActiveGame(roomId);
-    if (!game.teams.some((t) => t.id === teamId)) {
+    if (!game.teams.some((t) => t._id.toString() === teamId)) {
       throw new BadRequestException('Unknown team');
     }
 
@@ -137,7 +136,7 @@ export class GameService {
   /** POST /rooms/:roomId/game/turns/end */
   async endTurn(roomId: string, teamId: string) {
     const { game } = await this.getActiveGame(roomId);
-    if (!game.teams.some((t) => t.id === teamId)) {
+    if (!game.teams.some((t) => t._id.toString() === teamId)) {
       throw new BadRequestException('Unknown team');
     }
     this.timers.stopTurn(roomId);
@@ -158,7 +157,9 @@ export class GameService {
     const { game } = await this.getActiveGame(roomId);
     if (game.isFinished) throw new BadRequestException('Game finished');
 
-    const team = game.teams.find((t) => t.id === dto.teamId);
+    const team = game.teams.find(
+      (t) => t._id.toString() === dto.teamId.toString(),
+    );
     if (!team) throw new BadRequestException('Unknown team');
 
     let result: 'correct' | 'skip' | 'forbidden' = 'skip';
@@ -175,7 +176,11 @@ export class GameService {
 
     if (delta !== 0) {
       const ok = await this.gameModel.updateOne(
-        { _id: game._id, 'teams.id': dto.teamId, isFinished: false },
+        {
+          _id: game._id,
+          'teams._id': new Types.ObjectId(dto.teamId),
+          isFinished: false,
+        },
         { $inc: { 'teams.$.score': delta } },
       );
       if (ok.matchedCount === 0) {
@@ -186,9 +191,12 @@ export class GameService {
     // Read back team score
     const fresh = await this.gameModel
       .findById(game._id, { teams: 1 })
-      .lean<{ teams: { id: string; score: number }[] }>()
+      .lean<{ teams: { _id: string; score: number }[] }>()
       .exec();
-    const newScore = fresh!.teams.find((t) => t.id === dto.teamId)!.score;
+    // const newScore = fresh!.teams.find((t) => t.id === dto.teamId)!.score;
+    const newScore = fresh!.teams.find(
+      (t) => t._id.toString() === dto.teamId,
+    )!.score;
 
     // Log round event in memory
     this.realtime.wordResultSubmitted(roomId, {
@@ -213,7 +221,7 @@ export class GameService {
   ) {
     const { game } = await this.getActiveGame(roomId);
     if (game.isFinished) throw new BadRequestException('Game already finished');
-    if (!game.teams.some((t) => t.id === teamId)) {
+    if (!game.teams.some((t) => t._id === teamId)) {
       throw new BadRequestException('Unknown team');
     }
 
@@ -241,7 +249,7 @@ export class GameService {
       .lean<GameLean>()
       .exec();
 
-    const t = fresh!.teams.find((t) => t.id === teamId)!;
+    const t = fresh!.teams.find((t) => t._id === teamId)!;
     const newScore = t.score;
 
     // broadcast
@@ -261,7 +269,7 @@ export class GameService {
   async scoreboard(roomId: string) {
     const { game } = await this.getActiveGame(roomId);
     const teams = game.teams
-      .map((t) => ({ id: t.id, name: t.name, score: t.score }))
+      .map((t) => ({ id: t._id, name: t.name, score: t.score }))
       .sort((a, b) => b.score - a.score);
     return { roomId, gameId: String(game._id), teams };
   }
@@ -287,7 +295,7 @@ export class GameService {
       .exec();
 
     const finalScores = Object.fromEntries(
-      updated!.teams.map((t) => [t.id, t.score]),
+      updated!.teams.map((t) => [t._id, t.score]),
     );
     this.realtime.gameEnded(roomId, { finalScores });
     return { finalScores };

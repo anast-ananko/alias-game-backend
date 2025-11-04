@@ -24,6 +24,8 @@ export class SimilarityService {
     const w = this.normalize(word);
     const g = this.normalize(guess);
 
+    if (w === g) return false;
+
     // same stem?
     if (this.stem(w) === this.stem(g)) return true;
 

@@ -49,5 +49,5 @@ export class SignUpDto {
   })
   @IsOptional()
   @IsString()
-  readonly role: Role;
+  readonly role?: Role;
 }

@@ -88,9 +88,9 @@ export class ChatService {
       .lean()
       .exec();
 
-    if (!messageHistory || messageHistory.length === 0) {
-      throw new NotFoundException('Message history not found');
-    }
+    // if (!messageHistory || messageHistory.length === 0) {
+    //   throw new NotFoundException('Message history not found');
+    // }
 
     return messageHistory;
   }
@@ -102,6 +102,6 @@ export class ChatService {
       throw new NotFoundException('Room not found');
     }
 
-    return room.members.some(({ _id }) => _id.toString() === userId);
+    return room.members.some((member) => member._id.toString() === userId);
   }
 }

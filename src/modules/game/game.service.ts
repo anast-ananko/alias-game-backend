@@ -1,3 +1,7 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */
+/* eslint-disable @typescript-eslint/no-misused-promises */
+// src/modules/game/game.service.ts
 import {
   BadRequestException,
   Injectable,
@@ -11,9 +15,11 @@ import { RoomRealtimeService } from '../room/room-realtime.service';
 import { TimerService } from './timer.service';
 import { SimilarityService } from '../words/similarity.service';
 import { GuessDto } from './dto/guess.dto';
+// CHANGED: import WordsService (server selects words)
+import { WordsService } from '../words/words.service';
 
 type TeamLean = {
-  _id: string; // matches your subdoc schema
+  _id: Types.ObjectId; // CHANGED: use ObjectId consistently
   name: string;
   score: number;
   players: Types.ObjectId[];
@@ -26,6 +32,15 @@ type GameLean = {
   maxRounds: number;
   isFinished: boolean;
   teams: TeamLean[];
+  // CHANGED: persisted rotation + active turn
+  teamOrder: string[];
+  currentTeamIndex: number;
+  turn: {
+    teamId: string | null;
+    round: number | null;
+    endsAt: Date | null;
+    wordId: Types.ObjectId | null;
+  };
 };
 
 type RoomLean = {
@@ -46,9 +61,29 @@ export class GameService {
     private readonly realtime: RoomRealtimeService,
     private readonly timers: TimerService,
     private readonly similarity: SimilarityService,
+    // CHANGED: inject WordsService
+    private readonly words: WordsService,
   ) {}
 
-  /** Helper: fetch active game (typed, lean) */
+  // CHANGED: compute next team from persisted rotation
+  private async getExpectedTeamId(game: GameLean): Promise<string | null> {
+    if (!game.teamOrder?.length) return null;
+
+    const normalizedIndex = game.currentTeamIndex % game.teamOrder.length;
+
+    if (normalizedIndex !== game.currentTeamIndex) {
+      await this.gameModel
+        .updateOne(
+          { _id: game._id },
+          { $set: { currentTeamIndex: normalizedIndex } },
+        )
+        .exec();
+    }
+
+    return game.teamOrder[normalizedIndex];
+  }
+
+  /** Helper: fetch active game (typed, lean) & bootstrap rotation if missing */
   private async getActiveGame(roomId: string) {
     const room = await this.roomModel.findById(roomId).lean<RoomLean>().exec();
     if (!room) throw new NotFoundException('Room not found');
@@ -60,6 +95,17 @@ export class GameService {
       .lean<GameLean>()
       .exec();
     if (!game) throw new NotFoundException('Game not found');
+
+    // CHANGED: initialize rotation once for older docs
+    if (!game.teamOrder?.length) {
+      const teamOrder = game.teams.map((t) => t._id.toString());
+      await this.gameModel.updateOne(
+        { _id: game._id },
+        { $set: { teamOrder, currentTeamIndex: 0 } },
+      );
+      game.teamOrder = teamOrder;
+      game.currentTeamIndex = 0;
+    }
 
     return { room, game };
   }
@@ -74,15 +120,24 @@ export class GameService {
       maxRounds: game.maxRounds,
       isFinished: game.isFinished,
       teams: game.teams.map((t) => ({
-        id: t._id,
+        id: t._id.toString(),
         name: t.name,
         score: t.score,
         players: t.players.map(String),
       })),
+      // CHANGED: expose presentable turn/rotation info for UI
+      expectedTeamId: this.getExpectedTeamId(game),
+      turn: game.turn
+        ? {
+            teamId: game.turn.teamId,
+            round: game.turn.round,
+            endsAt: game.turn.endsAt,
+          }
+        : null,
     };
   }
 
-  /** POST /rooms/:roomId/game/rounds/start  (or .../rounds) */
+  /** POST /rooms/:roomId/game/rounds/start */
   async startRound(roomId: string) {
     const { game } = await this.getActiveGame(roomId);
     if (game.isFinished) throw new BadRequestException('Game finished');
@@ -91,10 +146,17 @@ export class GameService {
     }
 
     const next = game.currentRound + 1;
+    // CHANGED: reset index + clear active turn at round start
     const updated = await this.gameModel
       .findOneAndUpdate(
         { _id: game._id, isFinished: false },
-        { $set: { currentRound: next } },
+        {
+          $set: {
+            currentRound: next,
+            currentTeamIndex: 0,
+            turn: { teamId: null, round: null, endsAt: null, wordId: null },
+          },
+        },
         { new: true },
       )
       .lean<GameLean>()
@@ -109,66 +171,159 @@ export class GameService {
   }
 
   /** POST /rooms/:roomId/game/turns/start */
-  async startTurn(roomId: string, teamId: string, durationSeconds: number) {
+  async startTurn(
+    roomId: string,
+    teamIdFromClient: string,
+    durationSeconds: number,
+  ) {
     const { game } = await this.getActiveGame(roomId);
+
+    // CHANGED: enforce server rotation
+    const expected = await this.getExpectedTeamId(game);
+    if (!expected) throw new BadRequestException('No teams available');
+    if (teamIdFromClient && teamIdFromClient !== expected) {
+      throw new BadRequestException('Not your turn');
+    }
+    const teamId = expected;
+
     if (!game.teams.some((t) => t._id.toString() === teamId)) {
       throw new BadRequestException('Unknown team');
     }
 
-    const endsAt = new Date(Date.now() + durationSeconds * 1000).toISOString();
-    this.timers.startTurn(roomId, durationSeconds * 1000, () => {
+    // CHANGED: server picks a word and persists the active turn
+    const wordDoc = await this.words
+      .findRandom(String(game._id))
+      .catch(() => null);
+    const endsAt = new Date(Date.now() + durationSeconds * 1000);
+
+    await this.gameModel.updateOne(
+      { _id: game._id, isFinished: false },
+      {
+        $set: {
+          turn: {
+            teamId,
+            round: game.currentRound,
+            endsAt,
+            wordId: wordDoc?._id ?? null,
+          },
+        },
+      },
+    );
+
+    // start server timer that auto-advances
+    this.timers.startTurn(roomId, durationSeconds * 1000, async () => {
+      await this.gameModel.updateOne(
+        { _id: game._id },
+        {
+          $set: {
+            'turn.teamId': null,
+            'turn.round': null,
+            'turn.endsAt': null,
+            'turn.wordId': null,
+          },
+          $inc: { currentTeamIndex: 1 },
+        },
+      );
       this.realtime.turnEnded(roomId, {
         teamId,
         round: game.currentRound,
         reason: 'timeout',
       });
+
+      if ((game.currentTeamIndex + 1) % game.teamOrder.length === 0) {
+        this.realtime.roundCompleted(roomId, {
+          round: game.currentRound,
+        });
+      }
     });
 
+    // broadcast public info
     this.realtime.turnStarted(roomId, {
       teamId,
-      endsAt,
+      endsAt: endsAt.toISOString(),
       round: game.currentRound,
     });
 
-    return { teamId, endsAt, round: game.currentRound };
+    // return private word to the caller (describer)
+    const word = wordDoc
+      ? {
+          id: String(wordDoc._id),
+          text: wordDoc.text,
+          category: (wordDoc as any).category,
+        }
+      : null;
+
+    return {
+      teamId,
+      endsAt: endsAt.toISOString(),
+      round: game.currentRound,
+      word,
+    };
   }
 
   /** POST /rooms/:roomId/game/turns/end */
   async endTurn(roomId: string, teamId: string) {
     const { game } = await this.getActiveGame(roomId);
-    if (!game.teams.some((t) => t._id.toString() === teamId)) {
-      throw new BadRequestException('Unknown team');
+    // CHANGED: only the currently active team can end the turn
+    if (game.turn?.teamId !== teamId) {
+      throw new BadRequestException('No active turn for this team');
     }
+
     this.timers.stopTurn(roomId);
+
+    await this.gameModel.updateOne(
+      { _id: game._id },
+      {
+        $set: {
+          'turn.teamId': null,
+          'turn.round': null,
+          'turn.endsAt': null,
+          'turn.wordId': null,
+        },
+        $inc: { currentTeamIndex: 1 },
+      },
+    );
+
     this.realtime.turnEnded(roomId, {
       teamId,
       round: game.currentRound,
       reason: 'manual',
     });
+
+    if ((game.currentTeamIndex + 1) % game.teamOrder.length === 0) {
+      this.realtime.roundCompleted(roomId, {
+        round: game.currentRound,
+      });
+    }
+
     return { ok: true };
   }
 
   /**
-   * Server-side referee for a spoken/typed guess.
-   * Uses SimilarityService to decide: 'correct' | 'forbidden' | 'wrong'
-   * Applies delta (+1/0/-1) and emits WORD_RESULT_SUBMITTED.
+   * POST /rooms/:roomId/game/guess
+   * Server-side referee: judges guess against server-tracked word, applies delta, broadcasts.
    */
   async judgeGuess(roomId: string, dto: GuessDto) {
     const { game } = await this.getActiveGame(roomId);
     if (game.isFinished) throw new BadRequestException('Game finished');
+    if (game.turn?.teamId !== dto.teamId) {
+      throw new BadRequestException('No active turn for this team');
+    }
 
-    const team = game.teams.find(
-      (t) => t._id.toString() === dto.teamId.toString(),
-    );
+    const team = game.teams.find((t) => t._id.toString() === dto.teamId);
     if (!team) throw new BadRequestException('Unknown team');
 
+    // CHANGED: judge against *server* word, ignore client wordText
+    const wordId = game.turn.wordId;
+    if (!wordId) throw new BadRequestException('No active word');
+    const wordDoc = await this.words.findById(String(wordId));
+    if (!wordDoc) throw new NotFoundException('Word not found');
+
     let result: 'correct' | 'skip' | 'forbidden' = 'skip';
-    if (this.similarity.isDerivative(dto.wordText, dto.guessText)) {
+    if (this.similarity.isDerivative(wordDoc.text, dto.guessText)) {
       result = 'forbidden';
-    } else if (this.similarity.isSimilar(dto.wordText, dto.guessText)) {
+    } else if (this.similarity.isSimilar(wordDoc.text, dto.guessText)) {
       result = 'correct';
-    } else {
-      result = 'skip';
     }
 
     const map = { correct: +1, skip: 0, forbidden: -1 } as const;
@@ -178,7 +333,7 @@ export class GameService {
       const ok = await this.gameModel.updateOne(
         {
           _id: game._id,
-          'teams._id': new Types.ObjectId(dto.teamId),
+          'teams._id': new Types.ObjectId(dto.teamId), // CHANGED: positional on _id
           isFinished: false,
         },
         { $inc: { 'teams.$.score': delta } },
@@ -188,30 +343,57 @@ export class GameService {
       }
     }
 
-    // Read back team score
-    const fresh = await this.gameModel
-      .findById(game._id, { teams: 1 })
-      .lean<{ teams: { _id: string; score: number }[] }>()
-      .exec();
-    // const newScore = fresh!.teams.find((t) => t.id === dto.teamId)!.score;
-    const newScore = fresh!.teams.find(
-      (t) => t._id.toString() === dto.teamId,
-    )!.score;
-
-    // Log round event in memory
+    // public event
     this.realtime.wordResultSubmitted(roomId, {
       teamId: dto.teamId,
       round: game.currentRound,
       result,
       delta,
-      wordText: dto.wordText,
-      guessText: dto.guessText,
     });
 
-    return { result, delta, newScore };
+    // CHANGED: roll next word for the same turn (unless forbidden)
+    if (result !== 'forbidden') {
+      const next = await this.words
+        .findRandom(String(game._id))
+        .catch(() => null);
+      await this.gameModel.updateOne(
+        { _id: game._id },
+        { $set: { 'turn.wordId': next?._id ?? null } },
+      );
+      // return the next word privately to the caller
+      return {
+        result,
+        delta,
+        newScore: (await this.scoreboard(roomId)).teams.find(
+          (t) => t.id === dto.teamId,
+        )!.score,
+        currentWord: next
+          ? {
+              id: String(next._id),
+              text: next.text,
+              category: (next as any).category,
+            }
+          : null,
+      };
+    }
+
+    // forbidden → clear word to force a new one next request
+    await this.gameModel.updateOne(
+      { _id: game._id },
+      { $set: { 'turn.wordId': null } },
+    );
+
+    return {
+      result,
+      delta,
+      newScore: (await this.scoreboard(roomId)).teams.find(
+        (t) => t.id === dto.teamId,
+      )!.score,
+      currentWord: null,
+    };
   }
 
-  /** POST /rooms/:roomId/game/submit */
+  /** POST /rooms/:roomId/game/submit  (manual override path still supported) */
   async submitResult(
     roomId: string,
     teamId: string,
@@ -221,7 +403,8 @@ export class GameService {
   ) {
     const { game } = await this.getActiveGame(roomId);
     if (game.isFinished) throw new BadRequestException('Game already finished');
-    if (!game.teams.some((t) => t._id === teamId)) {
+    if (!game.teams.some((t) => t._id.toString() === teamId)) {
+      // CHANGED: compare as strings
       throw new BadRequestException('Unknown team');
     }
 
@@ -230,10 +413,14 @@ export class GameService {
       typeof overrideDelta === 'number' ? overrideDelta : map[result];
 
     if (delta !== 0) {
-      // atomic team score update
+      // CHANGED: positional update by _id
       const ok = await this.gameModel
         .updateOne(
-          { _id: game._id, 'teams.id': teamId, isFinished: false },
+          {
+            _id: game._id,
+            'teams._id': new Types.ObjectId(teamId),
+            isFinished: false,
+          },
           { $inc: { 'teams.$.score': delta } },
         )
         .exec();
@@ -243,16 +430,15 @@ export class GameService {
       }
     }
 
-    // read back only the team’s new score
+    // read back only the team’s new score (lean view)
     const fresh = await this.gameModel
       .findById(game._id, { teams: 1 })
-      .lean<GameLean>()
+      .lean<{ teams: { _id: Types.ObjectId; score: number }[] }>()
       .exec();
 
-    const t = fresh!.teams.find((t) => t._id === teamId)!;
+    const t = fresh!.teams.find((t) => t._id.toString() === teamId)!;
     const newScore = t.score;
 
-    // broadcast
     this.realtime.scoreUpdated(roomId, { teamId, delta, newScore });
 
     return {
@@ -269,7 +455,7 @@ export class GameService {
   async scoreboard(roomId: string) {
     const { game } = await this.getActiveGame(roomId);
     const teams = game.teams
-      .map((t) => ({ id: t._id, name: t.name, score: t.score }))
+      .map((t) => ({ id: t._id.toString(), name: t.name, score: t.score }))
       .sort((a, b) => b.score - a.score);
     return { roomId, gameId: String(game._id), teams };
   }
@@ -278,24 +464,26 @@ export class GameService {
   async endGame(roomId: string) {
     const { room, game } = await this.getActiveGame(roomId);
 
-    const updated = await this.gameModel
-      .findByIdAndUpdate(
-        game._id,
-        { $set: { isFinished: true } },
-        { new: true, projection: { teams: 1 } },
-      )
-      .lean<GameLean>()
-      .exec();
+    // CHANGED: clear persisted turn + stop timer
+    await this.gameModel.updateOne(
+      { _id: game._id },
+      {
+        $set: {
+          isFinished: true,
+          turn: { teamId: null, round: null, endsAt: null, wordId: null },
+        },
+      },
+    );
+    this.timers.stopTurn(roomId);
 
-    await this.roomModel
-      .updateOne(
-        { _id: room._id },
-        { $set: { phase: 'finished', activeGameId: null } },
-      )
-      .exec();
+    await this.roomModel.updateOne(
+      { _id: room._id },
+      { $set: { phase: 'finished', activeGameId: null } },
+    );
 
+    const fresh = await this.gameModel.findById(game._id).lean<GameLean>();
     const finalScores = Object.fromEntries(
-      updated!.teams.map((t) => [t._id, t.score]),
+      fresh!.teams.map((t) => [t._id.toString(), t.score]),
     );
     this.realtime.gameEnded(roomId, { finalScores });
     return { finalScores };

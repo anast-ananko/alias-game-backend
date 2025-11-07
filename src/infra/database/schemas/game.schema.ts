@@ -24,6 +24,31 @@ export class Game {
 
   @Prop({ type: [Types.ObjectId], ref: 'Word', default: [] })
   usedWords: Types.ObjectId[];
+
+  // ✅ NEW: persisted rotation order + pointer
+  @Prop({ type: [String], default: [] })
+  teamOrder: string[];
+
+  @Prop({ default: 0, min: 0 })
+  currentTeamIndex: number;
+
+  // ✅ NEW: persisted active turn (public meta + private wordId)
+  @Prop({
+    type: {
+      teamId: { type: String, default: null },
+      round: { type: Number, default: null },
+      endsAt: { type: Date, default: null },
+      wordId: { type: Types.ObjectId, ref: 'Word', default: null },
+    },
+    _id: false,
+    default: {},
+  })
+  turn: {
+    teamId: string | null;
+    round: number | null;
+    endsAt: Date | null;
+    wordId: Types.ObjectId | null;
+  };
 }
 
 export const GameSchema = SchemaFactory.createForClass(Game);

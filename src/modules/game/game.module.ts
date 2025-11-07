@@ -7,6 +7,7 @@ import { GameService } from './game.service';
 import { RoomModule } from '../room/room.module'; // for RoomRealtimeService
 import { TimerService } from './timer.service';
 import { SimilarityService } from '../words/similarity.service';
+import { WordsModule } from '../words/words.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { SimilarityService } from '../words/similarity.service';
       { name: Game.name, schema: GameSchema },
       { name: Room.name, schema: RoomSchema },
     ]),
+    WordsModule,
     forwardRef(() => RoomModule),
   ],
   controllers: [GameController],

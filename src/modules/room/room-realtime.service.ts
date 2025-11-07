@@ -46,6 +46,10 @@ export class RoomRealtimeService {
     this.to(roomId).emit(SOCKET_EVENTS.TURN_ENDED, payload);
   }
 
+  roundCompleted(roomId: string, payload: { round: number }) {
+    this.to(roomId).emit('game:round:completed', payload);
+  }
+
   scoreUpdated(
     roomId: string,
     payload: { teamId: string; delta: number; newScore: number },

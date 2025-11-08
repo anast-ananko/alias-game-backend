@@ -107,7 +107,7 @@ describe('ChatService', () => {
       expect(result).toEqual(mockMessages);
     });
 
-    it('should throw NotFoundException if empty', async () => {
+    it('should return an empty array if no messages', async () => {
       const mockExec = jest.fn().mockResolvedValue([]);
       chatModel.find.mockReturnValue({
         select: jest.fn().mockReturnThis(),
@@ -117,9 +117,8 @@ describe('ChatService', () => {
         exec: mockExec,
       });
 
-      await expect(service.getMessages(VALID_OBJECT_ID)).rejects.toThrow(
-        NotFoundException,
-      );
+      const messages = await service.getMessages(VALID_OBJECT_ID);
+      expect(messages).toEqual([]);
     });
   });
 

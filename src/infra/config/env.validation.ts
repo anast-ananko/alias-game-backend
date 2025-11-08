@@ -20,4 +20,10 @@ export const envValidationSchema = Joi.object({
   REDIS_URL: Joi.string().optional(),
   REDIS_HOST: Joi.string().default('localhost'),
   REDIS_PORT: Joi.number().default(6379),
+
+  // Cloudinary
+  CLOUDINARY_API_KEY: Joi.string(),
+  CLOUDINARY_API_SECRET: Joi.string(),
+  CLOUDINARY_CLOUD_NAME: Joi.string(),
+  CLOUDINARY_URL: Joi.string(),
 });

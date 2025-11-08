@@ -15,6 +15,11 @@ export const appConfig = registerAs('app', () => {
 
   const frontendUrl = process.env.FRONTEND_URL;
 
+  const CLOUDINARY_API_KEY = process.env.CLOUDINARY_API_KEY;
+  const CLOUDINARY_API_SECRET = process.env.CLOUDINARY_API_SECRET;
+  const CLOUDINARY_CLOUD_NAME = process.env.CLOUDINARY_CLOUD_NAME;
+  const CLOUDINARY_URL = process.env.CLOUDINARY_URL;
+
   return {
     port,
     jwtSecret,
@@ -22,6 +27,10 @@ export const appConfig = registerAs('app', () => {
     mongoUri,
     redisUrl,
     frontendUrl,
+    CLOUDINARY_API_KEY,
+    CLOUDINARY_API_SECRET,
+    CLOUDINARY_CLOUD_NAME,
+    CLOUDINARY_URL,
   };
 });
 

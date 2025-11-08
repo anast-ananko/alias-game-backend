@@ -9,6 +9,7 @@ import { GameModule } from './modules/game/game.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { WordsModule } from './modules/words/words.module';
 import { RoomModule } from './modules/room/room.module';
+import { CloudinaryModule } from './modules/cloudinary/cloudinary.module';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { RoomModule } from './modules/room/room.module';
     GameModule,
     ChatModule,
     WordsModule,
+    CloudinaryModule,
   ],
 })
 export class AppModule {}

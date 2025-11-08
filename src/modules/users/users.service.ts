@@ -1,7 +1,10 @@
+import { join } from 'path';
+import { unlink } from 'fs/promises';
 import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, FilterQuery } from 'mongoose';
@@ -10,11 +13,14 @@ import * as bcrypt from 'bcryptjs';
 import { User, UserDocument } from '../../infra/database/schemas';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdatePasswordDto } from './dto/update-password.dto';
+import { CloudinaryService } from '../cloudinary/cloudinary.service';
+import { CLOUDINARY_FOLDERS } from 'src/shared/types/cloudinary';
 
 @Injectable()
 export class UsersService {
   constructor(
     @InjectModel(User.name) private readonly userModel: Model<User>,
+    private readonly cloudinaryService: CloudinaryService,
   ) {}
 
   async findByEmail(email: string) {
@@ -180,5 +186,61 @@ export class UsersService {
       { _id: userId },
       { $inc: { totalGames: games, totalWins: wins } },
     );
+  }
+
+  async updateAvatar(userId: string, fileName: string) {
+    // Ensure user exist
+    const user = await this.findById(userId);
+
+    if (!user) {
+      throw new UnauthorizedException();
+    }
+
+    if (user.avatarUrl) {
+      // Get public id
+      // It is the string just before .webp (alias_game/avatars/mrips7h8xqth6rngxwdb)
+      // https://res.cloudinary.com/devidwxqr/image/upload/v1736189332/alias_game/avatars/mrips7h8xqth6rngxwdb.webp
+      const publicId =
+        'alias_game/avatars/' +
+        user.avatarUrl.split('/').at(-1)!.split('.webp')[0];
+
+      await this.cloudinaryService.delete(publicId);
+    }
+
+    // Path to the file
+    const filePath = join(process.cwd(), 'uploads', fileName);
+
+    const avatarUrl = await this.cloudinaryService.upload(
+      filePath,
+      CLOUDINARY_FOLDERS.AVATARS,
+    );
+
+    // Remove the file
+    await unlink(filePath);
+
+    // assign the url
+    user.avatarUrl = avatarUrl;
+
+    await user.save();
+
+    return user;
+  }
+
+  async deleteAvatar(userId: string) {
+    // Ensure user exist
+    const user = await this.findById(userId);
+
+    if (!user) {
+      throw new UnauthorizedException();
+    }
+
+    user.avatarUrl = '';
+    await user.save();
+
+    const publicId =
+      'alias_game/avatars/' +
+      user.avatarUrl.split('/').at(-1)!.split('.webp')[0];
+
+    await this.cloudinaryService.delete(publicId);
   }
 }

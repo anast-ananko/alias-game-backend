@@ -4,6 +4,7 @@ import { UsersService } from './users.service';
 import { getModelToken } from '@nestjs/mongoose';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Role } from 'src/shared/roles';
+import { CloudinaryService } from '../cloudinary/cloudinary.service';
 
 const mockUserModel = () => ({
   findOne: jest.fn(),
@@ -16,6 +17,11 @@ const mockUserModel = () => ({
   updateOne: jest.fn(),
 });
 
+const mockCloudinaryService = {
+  upload: jest.fn(),
+  delete: jest.fn(),
+};
+
 describe('UsersService', () => {
   let service: UsersService;
   let model: ReturnType<typeof mockUserModel>;
@@ -25,6 +31,7 @@ describe('UsersService', () => {
       providers: [
         UsersService,
         { provide: getModelToken('User'), useFactory: mockUserModel },
+        { provide: CloudinaryService, useValue: mockCloudinaryService },
       ],
     }).compile();
 

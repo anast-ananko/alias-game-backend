@@ -59,6 +59,10 @@ describe('AuthController', () => {
   // --- signUp ---
   describe('signUp', () => {
     it('should register user and set refresh_token cookie', async () => {
+      const isProd = process.env.NODE_ENV === 'production';
+      const expectedSameSite = isProd ? 'none' : 'lax';
+      const expectedSecure = isProd;
+
       const mockUser = {
         _id: '123',
         username: 'john',
@@ -83,7 +87,9 @@ describe('AuthController', () => {
         'refresh',
         expect.objectContaining({
           httpOnly: true,
-          sameSite: 'strict',
+          sameSite: expectedSameSite,
+          secure: expectedSecure,
+          maxAge: expect.any(Number),
         }),
       );
       expect(result).toEqual({

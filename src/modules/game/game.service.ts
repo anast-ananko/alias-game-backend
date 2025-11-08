@@ -113,6 +113,9 @@ export class GameService {
   /** GET /rooms/:roomId/game */
   async getGame(roomId: string) {
     const { game } = await this.getActiveGame(roomId);
+
+    const expectedTeamId = await this.getExpectedTeamId(game);
+
     return {
       gameId: String(game._id),
       roomId: String(game.roomId),
@@ -126,7 +129,7 @@ export class GameService {
         players: t.players.map(String),
       })),
       // CHANGED: expose presentable turn/rotation info for UI
-      expectedTeamId: this.getExpectedTeamId(game),
+      expectedTeamId: expectedTeamId,
       turn: game.turn
         ? {
             teamId: game.turn.teamId,

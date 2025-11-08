@@ -5,13 +5,28 @@ import {
   Patch,
   UseGuards,
   Request,
+  UseInterceptors,
+  BadRequestException,
+  Req,
+  UploadedFile,
+  Post,
+  Delete,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import { ApiOperation, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiResponse,
+} from '@nestjs/swagger';
 
 import { UsersService } from './users.service';
 import { UpdatePasswordDto } from './dto/update-password.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { JwtAuthGuard } from '../auth/guards';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { SharpPipe } from 'src/shared/pipes/sharp.pipe';
 
 interface AuthRequest extends Request {
   user: {
@@ -55,6 +70,54 @@ export class UsersController {
     @Body() dto: UpdatePasswordDto,
   ) {
     return this.users.updatePassword(req.user._id, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('me/avatar')
+  @UseInterceptors(
+    FileInterceptor('image', {
+      fileFilter: (_, file, callback) => {
+        if (!file.mimetype.match(/\/(jpg|jpeg|png|webp)$/)) {
+          return callback(
+            new BadRequestException('Only image files are allowed'),
+            false,
+          );
+        }
+        callback(null, true);
+      },
+    }),
+  )
+  @ApiOperation({ summary: 'Update current user avatar' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    description: 'Avatar image file',
+    schema: {
+      type: 'object',
+      properties: {
+        image: {
+          type: 'string',
+          format: 'binary',
+        },
+      },
+      required: ['image'],
+    },
+  })
+  async updateAvatar(
+    @Req() req: AuthRequest,
+    @UploadedFile(SharpPipe) fileName: string,
+  ) {
+    const user = await this.users.updateAvatar(req.user._id, fileName);
+    return {
+      avatarUrl: user.avatarUrl,
+    };
+  }
+
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(JwtAuthGuard)
+  @Delete('me/avatar')
+  @ApiOperation({ summary: 'Delete current user avatar' })
+  async deleteAvatar(@Req() req: AuthRequest) {
+    await this.users.deleteAvatar(req.user._id);
   }
 
   // Admin endpoints (ADMIN CRUD)

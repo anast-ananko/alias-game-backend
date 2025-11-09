@@ -39,6 +39,7 @@ export class Game {
       round: { type: Number, default: null },
       endsAt: { type: Date, default: null },
       wordId: { type: Types.ObjectId, ref: 'Word', default: null },
+      describerUserId: { type: Types.ObjectId, ref: 'User', default: null },
     },
     _id: false,
     default: {},
@@ -48,6 +49,7 @@ export class Game {
     round: number | null;
     endsAt: Date | null;
     wordId: Types.ObjectId | null;
+    describerUserId?: Types.ObjectId | null;
   };
 }
 

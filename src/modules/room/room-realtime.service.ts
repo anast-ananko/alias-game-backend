@@ -34,7 +34,12 @@ export class RoomRealtimeService {
 
   turnStarted(
     roomId: string,
-    payload: { teamId: string; endsAt: string; round: number },
+    payload: {
+      teamId: string;
+      endsAt: string;
+      round: number;
+      describerUserId: string;
+    },
   ) {
     this.to(roomId).emit(SOCKET_EVENTS.TURN_STARTED, payload);
   }

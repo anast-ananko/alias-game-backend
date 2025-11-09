@@ -40,7 +40,8 @@ type GameLean = {
     round: number | null;
     endsAt: Date | null;
     wordId: Types.ObjectId | null;
-  };
+    describerUserId?: Types.ObjectId | null;
+  } | null;
 };
 
 type RoomLean = {
@@ -83,7 +84,7 @@ export class GameService {
     return game.teamOrder[normalizedIndex];
   }
 
-  /** Helper: fetch active game (typed, lean) & bootstrap rotation if missing */
+  /** Helper: fetch active game & ensure rotation bootstrapped */
   private async getActiveGame(roomId: string) {
     const room = await this.roomModel.findById(roomId).lean<RoomLean>().exec();
     if (!room) throw new NotFoundException('Room not found');
@@ -96,8 +97,8 @@ export class GameService {
       .exec();
     if (!game) throw new NotFoundException('Game not found');
 
-    // CHANGED: initialize rotation once for older docs
-    if (!game.teamOrder?.length) {
+    // CHANGED: init teamOrder once if missing (backward compatible)
+    if (!game.teamOrder || game.teamOrder.length === 0) {
       const teamOrder = game.teams.map((t) => t._id.toString());
       await this.gameModel.updateOne(
         { _id: game._id },
@@ -105,6 +106,17 @@ export class GameService {
       );
       game.teamOrder = teamOrder;
       game.currentTeamIndex = 0;
+    }
+
+    // ensure turn field always exists as object
+    if (!game.turn) {
+      game.turn = {
+        teamId: null,
+        round: null,
+        endsAt: null,
+        wordId: null,
+        describerUserId: null,
+      };
     }
 
     return { room, game };
@@ -135,6 +147,9 @@ export class GameService {
             teamId: game.turn.teamId,
             round: game.turn.round,
             endsAt: game.turn.endsAt,
+            describerUserId: game.turn.describerUserId
+              ? game.turn.describerUserId.toString()
+              : null,
           }
         : null,
     };
@@ -157,7 +172,13 @@ export class GameService {
           $set: {
             currentRound: next,
             currentTeamIndex: 0,
-            turn: { teamId: null, round: null, endsAt: null, wordId: null },
+            turn: {
+              teamId: null,
+              round: null,
+              endsAt: null,
+              wordId: null,
+              describerUserId: null,
+            },
           },
         },
         { new: true },
@@ -176,29 +197,38 @@ export class GameService {
   /** POST /rooms/:roomId/game/turns/start */
   async startTurn(
     roomId: string,
-    teamIdFromClient: string,
+    teamIdFromClient: string | null,
     durationSeconds: number,
   ) {
     const { game } = await this.getActiveGame(roomId);
 
-    // CHANGED: enforce server rotation
-    const expected = await this.getExpectedTeamId(game);
+    const expected = await this.getExpectedTeamId(game); // CHANGED
     if (!expected) throw new BadRequestException('No teams available');
+
+    // CHANGED: server enforces rotation; client-selected team is advisory only
     if (teamIdFromClient && teamIdFromClient !== expected) {
       throw new BadRequestException('Not your turn');
     }
     const teamId = expected;
 
-    if (!game.teams.some((t) => t._id.toString() === teamId)) {
-      throw new BadRequestException('Unknown team');
+    const team = game.teams.find((t) => t._id.toString() === teamId);
+    if (!team) throw new BadRequestException('Unknown team');
+    if (!team.players || team.players.length === 0) {
+      throw new BadRequestException('Team has no players');
     }
 
-    // CHANGED: server picks a word and persists the active turn
+    // CHANGED: choose describer randomly from team players
+    const describerUserId =
+      team.players[Math.floor(Math.random() * team.players.length)];
+
+    // CHANGED: server picks the word using Game.usedWords via WordsService
     const wordDoc = await this.words
       .findRandom(String(game._id))
       .catch(() => null);
+
     const endsAt = new Date(Date.now() + durationSeconds * 1000);
 
+    // persist active turn
     await this.gameModel.updateOne(
       { _id: game._id, isFinished: false },
       {
@@ -208,12 +238,13 @@ export class GameService {
             round: game.currentRound,
             endsAt,
             wordId: wordDoc?._id ?? null,
+            describerUserId,
           },
         },
       },
     );
 
-    // start server timer that auto-advances
+    // server timer → advance to next team on timeout
     this.timers.startTurn(roomId, durationSeconds * 1000, async () => {
       await this.gameModel.updateOne(
         { _id: game._id },
@@ -223,31 +254,28 @@ export class GameService {
             'turn.round': null,
             'turn.endsAt': null,
             'turn.wordId': null,
+            'turn.describerUserId': null,
           },
           $inc: { currentTeamIndex: 1 },
         },
       );
+
       this.realtime.turnEnded(roomId, {
         teamId,
         round: game.currentRound,
         reason: 'timeout',
       });
-
-      if ((game.currentTeamIndex + 1) % game.teamOrder.length === 0) {
-        this.realtime.roundCompleted(roomId, {
-          round: game.currentRound,
-        });
-      }
     });
 
-    // broadcast public info
+    // CHANGED: broadcast public info (no word)
     this.realtime.turnStarted(roomId, {
       teamId,
       endsAt: endsAt.toISOString(),
       round: game.currentRound,
+      describerUserId: describerUserId.toString(),
     });
 
-    // return private word to the caller (describer)
+    // CHANGED: return word ONLY in HTTP response (only caller sees it)
     const word = wordDoc
       ? {
           id: String(wordDoc._id),
@@ -260,15 +288,17 @@ export class GameService {
       teamId,
       endsAt: endsAt.toISOString(),
       round: game.currentRound,
-      word,
+      describerUserId: describerUserId.toString(),
+      word, // frontend: show only if current user.id === describerUserId
     };
   }
 
   /** POST /rooms/:roomId/game/turns/end */
   async endTurn(roomId: string, teamId: string) {
     const { game } = await this.getActiveGame(roomId);
-    // CHANGED: only the currently active team can end the turn
-    if (game.turn?.teamId !== teamId) {
+
+    // CHANGED: only active team can end its turn
+    if (!game.turn?.teamId || game.turn.teamId !== teamId) {
       throw new BadRequestException('No active turn for this team');
     }
 
@@ -282,6 +312,7 @@ export class GameService {
           'turn.round': null,
           'turn.endsAt': null,
           'turn.wordId': null,
+          'turn.describerUserId': null,
         },
         $inc: { currentTeamIndex: 1 },
       },
@@ -292,12 +323,6 @@ export class GameService {
       round: game.currentRound,
       reason: 'manual',
     });
-
-    if ((game.currentTeamIndex + 1) % game.teamOrder.length === 0) {
-      this.realtime.roundCompleted(roomId, {
-        round: game.currentRound,
-      });
-    }
 
     return { ok: true };
   }

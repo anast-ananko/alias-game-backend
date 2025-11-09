@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsOptional, IsString, Length, IsUrl } from 'class-validator';
+import { IsEmail, IsOptional, IsString, Length } from 'class-validator';
 
 export class UpdateUserDto {
   @ApiPropertyOptional({
@@ -18,13 +18,4 @@ export class UpdateUserDto {
   @IsOptional()
   @IsEmail()
   email?: string;
-
-  @ApiPropertyOptional({
-    description: 'Profile avatar URL',
-    example: 'https://cdn.example.com/avatars/user123.png',
-  })
-  @IsOptional()
-  @IsString()
-  @IsUrl({}, { message: 'avatarUrl must be a valid URL' })
-  avatarUrl?: string;
 }

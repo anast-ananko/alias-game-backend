@@ -15,11 +15,10 @@ import { RoomRealtimeService } from '../room/room-realtime.service';
 import { TimerService } from './timer.service';
 import { SimilarityService } from '../words/similarity.service';
 import { GuessDto } from './dto/guess.dto';
-// CHANGED: import WordsService (server selects words)
 import { WordsService } from '../words/words.service';
 
 type TeamLean = {
-  _id: Types.ObjectId; // CHANGED: use ObjectId consistently
+  _id: Types.ObjectId;
   name: string;
   score: number;
   players: Types.ObjectId[];
@@ -32,7 +31,6 @@ type GameLean = {
   maxRounds: number;
   isFinished: boolean;
   teams: TeamLean[];
-  // CHANGED: persisted rotation + active turn
   teamOrder: string[];
   currentTeamIndex: number;
   turn: {
@@ -62,11 +60,9 @@ export class GameService {
     private readonly realtime: RoomRealtimeService,
     private readonly timers: TimerService,
     private readonly similarity: SimilarityService,
-    // CHANGED: inject WordsService
     private readonly words: WordsService,
   ) {}
 
-  // CHANGED: compute next team from persisted rotation
   private async getExpectedTeamId(game: GameLean): Promise<string | null> {
     if (!game.teamOrder?.length) return null;
 
@@ -97,7 +93,6 @@ export class GameService {
       .exec();
     if (!game) throw new NotFoundException('Game not found');
 
-    // CHANGED: init teamOrder once if missing (backward compatible)
     if (!game.teamOrder || game.teamOrder.length === 0) {
       const teamOrder = game.teams.map((t) => t._id.toString());
       await this.gameModel.updateOne(
@@ -164,7 +159,6 @@ export class GameService {
     }
 
     const next = game.currentRound + 1;
-    // CHANGED: reset index + clear active turn at round start
     const updated = await this.gameModel
       .findOneAndUpdate(
         { _id: game._id, isFinished: false },
@@ -205,7 +199,6 @@ export class GameService {
     const expected = await this.getExpectedTeamId(game); // CHANGED
     if (!expected) throw new BadRequestException('No teams available');
 
-    // CHANGED: server enforces rotation; client-selected team is advisory only
     if (teamIdFromClient && teamIdFromClient !== expected) {
       throw new BadRequestException('Not your turn');
     }
@@ -217,11 +210,9 @@ export class GameService {
       throw new BadRequestException('Team has no players');
     }
 
-    // CHANGED: choose describer randomly from team players
     const describerUserId =
       team.players[Math.floor(Math.random() * team.players.length)];
 
-    // CHANGED: server picks the word using Game.usedWords via WordsService
     const wordDoc = await this.words
       .findRandom(String(game._id))
       .catch(() => null);
@@ -267,7 +258,6 @@ export class GameService {
       });
     });
 
-    // CHANGED: broadcast public info (no word)
     this.realtime.turnStarted(roomId, {
       teamId,
       endsAt: endsAt.toISOString(),
@@ -275,7 +265,6 @@ export class GameService {
       describerUserId: describerUserId.toString(),
     });
 
-    // CHANGED: return word ONLY in HTTP response (only caller sees it)
     const word = wordDoc
       ? {
           id: String(wordDoc._id),
@@ -297,7 +286,6 @@ export class GameService {
   async endTurn(roomId: string, teamId: string) {
     const { game } = await this.getActiveGame(roomId);
 
-    // CHANGED: only active team can end its turn
     if (!game.turn?.teamId || game.turn.teamId !== teamId) {
       throw new BadRequestException('No active turn for this team');
     }
@@ -341,7 +329,6 @@ export class GameService {
     const team = game.teams.find((t) => t._id.toString() === dto.teamId);
     if (!team) throw new BadRequestException('Unknown team');
 
-    // CHANGED: judge against *server* word, ignore client wordText
     const wordId = game.turn.wordId;
     if (!wordId) throw new BadRequestException('No active word');
     const wordDoc = await this.words.findById(String(wordId));
@@ -379,7 +366,6 @@ export class GameService {
       delta,
     });
 
-    // CHANGED: roll next word for the same turn (unless forbidden)
     if (result !== 'forbidden') {
       const next = await this.words
         .findRandom(String(game._id))
@@ -432,7 +418,6 @@ export class GameService {
     const { game } = await this.getActiveGame(roomId);
     if (game.isFinished) throw new BadRequestException('Game already finished');
     if (!game.teams.some((t) => t._id.toString() === teamId)) {
-      // CHANGED: compare as strings
       throw new BadRequestException('Unknown team');
     }
 
@@ -441,7 +426,6 @@ export class GameService {
       typeof overrideDelta === 'number' ? overrideDelta : map[result];
 
     if (delta !== 0) {
-      // CHANGED: positional update by _id
       const ok = await this.gameModel
         .updateOne(
           {
@@ -492,7 +476,6 @@ export class GameService {
   async endGame(roomId: string) {
     const { room, game } = await this.getActiveGame(roomId);
 
-    // CHANGED: clear persisted turn + stop timer
     await this.gameModel.updateOne(
       { _id: game._id },
       {

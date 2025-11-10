@@ -1,3 +1,4 @@
+/* istanbul ignore file */
 export * from './login-response.dto';
 export * from './login.dto';
 export * from './signup-response.dto';

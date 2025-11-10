@@ -1,83 +1,215 @@
-## Table of Contents
+# 🕹️ Alias Game
 
-### Rules
+A backend service for the **Alias Game**, built with **NestJS**, **MongoDB**, **Redis**, and **WebSockets**.  
+It powers user authentication, multiplayer rooms, chat, and live game sessions — all in real time.
 
-- [Contributing](./CONTRIBUTING.md)
-- [Pull Request Template](pull_request_template.md)
+👉 **Live App:** [https://wondrous-tarsier-b9246a.netlify.app/main](https://wondrous-tarsier-b9246a.netlify.app/main)
 
+---
 
-## Description
+## 📘 Table of Contents
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- [Getting Started](#getting-started)
+  - [Installation](#installation)
+- [API Documentation (Swagger)](#api-documentation-swagger)
+  - [Access the Docs](#access-the-docs)
+  - [Deployed Applications](#deployed-applications)
+- [Project Structure](#project-structure)
+- [Running Tests](#running-tests)
+- [Environment Variables](#environment-variables)
+- [Tech Stack](#tech-stack)
+- [Development Workflow](#development-workflow)
+- [Contributing Guide](./CONTRIBUTING.md)
 
-## Project setup
+## Getting Started
+
+### Installation
 
 ```bash
-$ npm install
+npm install
+
+Run the app
+
+npm run start:dev
+
+
+npm run start:prod
+
+The API will be available at:
+	http://localhost:3000
 ```
 
-## Compile and run the project
+## API Documentation (Swagger)
 
-```bash
-# development
-$ npm run start
+This project includes built-in Swagger (OpenAPI) documentation for all endpoints.
+
+### Access the Docs
+
+- **Local:** [http://localhost:3000/api/docs](http://localhost:3000/api/docs)
+- **Production (API):** [https://alias-game-q2g6.onrender.com/api/docs](https://alias-game-q2g6.onrender.com/api/docs)
+
+### Swagger provides:
+
+    •	Interactive API explorer (try endpoints directly)
+    •	Request & response schemas
+    •	Authentication and error details
+    •	Auto-updated documentation synced with code
+
+### Deployed Applications
+
+| Environment                | URL                                                                                                  |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- |
+| **Frontend (Netlify)**     | [https://wondrous-tarsier-b9246a.netlify.app/main](https://wondrous-tarsier-b9246a.netlify.app/main) |
+| **Backend (Render - AWS)** | [https://alias-game-q2g6.onrender.com](https://alias-game-q2g6.onrender.com)                         |
+| **Swagger Docs**           | [https://alias-game-q2g6.onrender.com/api/docs](https://alias-game-q2g6.onrender.com/api/docs)       |
+
+⸻
+
+### Project Structure
+
+```
+src/
+├── modules/
+│ ├── auth/ 		# Authentication & JWT strategies
+│ ├── users/		# User management
+│ ├── chat/			# Real-time chat via Socket.IO
+│ ├── room/ 		# Game room management
+│ ├── game/     	# Core game logic & scoring
+│ └── words/    	# Word generation & similarity
+│
+├── infra/
+│ └── database/ 	# Mongoose schemas & models
+│
+├── main.ts 		# App entry point
+└── app.module.ts 	# Root NestJS module
+```
+
+⸻
+
+### Running Tests
+
+```
+#unit + integration tests
+npm test
 
 # watch mode
-$ npm run start:dev
+npm run test:watch
 
-# production mode
-$ npm run start:prod
+# coverage report
+npm run test:cov
+
 ```
 
-## Run tests
+⸻
 
-```bash
-# unit tests
-$ npm run test
+### Environment Variables
 
-# e2e tests
-$ npm run test:e2e
+Create a .env file in the project root with the following values:
 
-# test coverage
-$ npm run test:cov
+```
+# Server
+
+NODE_ENV=development
+PORT=3000
+API_PORT=3000
+
+# Frontend (Client)
+
+FRONTEND_URL=http://localhost:5173/
+
+# Auth
+
+JWT_SECRET=super-secret-change-me
+JWT_EXPIRES=900
+JWT_REFRESH_EXPIRES=7
+
+# MongoDB
+
+MONGO_HOST=localhost
+MONGO_PORT=27017
+MONGO_DB_NAME=alias
+MONGO_URI=mongodb://mongo:27017/alias
+
+# Redis
+
+REDIS_HOST=localhost
+REDIS_PORT=6379
+REDIS_URL=redis://redis:6379
+
+# Cloudinary
+
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_URL=
+
 ```
 
-## Deployment
+⸻
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+### Tech Stack
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+    • NestJS — Progressive Node.js framework
+    • MongoDB + Mongoose — Data persistence layer
+    • Redis — Real-time session & caching
+    • Socket.IO — Real-time WebSocket connections
+    • JWT — Secure authentication
+    • Swagger — Auto-generated REST documentation
+    • Docker — Containerized local dev & CI/CD
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+### Development Workflow
+
+#### 1. Create or switch to a feature branch:
+
+```
+git checkout -b feature/awesome-feature
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+#### 2. Push changes and open a PR to develop.
 
-## Resources
+#### 3. After review, merge into main for production deployment.
 
-Check out a few resources that may come in handy when working with NestJS:
+⸻
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+### Contributing Guide
 
-## Support
+#### Branches
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+##### Create a feature branch from develop:
 
-## Stay in touch
+	•	feature/<short-slug> — new features
+	•	fix/<short-slug> — bug fixes
+	•	chore/<short-slug> — tooling/infrastructure
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+Examples:
 
-## License
+	•	feature/jwt-refresh-rotation
+	•	fix/room-joining-bug
+	•	chore/docker-healthcheck
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+⸻
+
+#### Commits (Conventional)
+
+##### Follow conventional commit prefixes:
+
+	•	feat: — new features
+	•	fix: — bug fixes
+	•	chore: — maintenance tasks
+	•	docs: — documentation
+	•	refactor: — non-breaking code improvements
+	•	test: — testing additions or fixes
+
+Examples:
+
+	•	feat: add refresh token rotation (auth)
+	•	fix: prevent double joining (room)
+	•	chore: add test coverage upload (ci)
+
+⸻
+
+##### Pull Requests
+	•	Link the related issue: Closes #123
+	•	Fill in the PR template
+	•	Keep PRs small & focused
+	•	Require 1 approval + CI green (lint + tests)

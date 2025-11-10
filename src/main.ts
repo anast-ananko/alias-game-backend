@@ -53,16 +53,16 @@ async function bootstrap(): Promise<void> {
   //   };
 
   //   app.useWebSocketAdapter(ioAdapter);
-  //   console.log(`✅ Redis adapter connected (${redisHost}:${redisPort})`);
+  //   console.log(`Redis adapter connected (${redisHost}:${redisPort})`);
   // } catch (err: unknown) {
   //   if (err instanceof Error) {
   //     console.warn(
-  //       '⚠️ Redis not available — running sockets in single-instance mode.',
+  //       'Redis not available — running sockets in single-instance mode.',
   //       err.message,
   //     );
   //   } else {
   //     console.warn(
-  //       '⚠️ Redis not available — running sockets in single-instance mode.',
+  //       'Redis not available — running sockets in single-instance mode.',
   //       String(err),
   //     );
   //   }

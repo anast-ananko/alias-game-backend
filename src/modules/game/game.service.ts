@@ -256,13 +256,12 @@ export class GameService {
         round: game.currentRound,
         reason: 'timeout',
       });
-    });
 
-    this.realtime.turnStarted(roomId, {
-      teamId,
-      endsAt: endsAt.toISOString(),
-      round: game.currentRound,
-      describerUserId: describerUserId.toString(),
+      if (expected !== String(game.teams[0]._id)) {
+        this.realtime.roundCompleted(roomId, {
+          round: game.currentRound,
+        });
+      }
     });
 
     const word = wordDoc
@@ -272,6 +271,14 @@ export class GameService {
           category: (wordDoc as any).category,
         }
       : null;
+
+    this.realtime.turnStarted(roomId, {
+      teamId,
+      endsAt: endsAt.toISOString(),
+      round: game.currentRound,
+      describerUserId: describerUserId.toString(),
+      word,
+    });
 
     return {
       teamId,
@@ -331,32 +338,24 @@ export class GameService {
 
     const wordId = game.turn.wordId;
     if (!wordId) throw new BadRequestException('No active word');
+
     const wordDoc = await this.words.findById(String(wordId));
     if (!wordDoc) throw new NotFoundException('Word not found');
 
     let result: 'correct' | 'skip' | 'forbidden' = 'skip';
+
     if (this.similarity.isDerivative(wordDoc.text, dto.guessText)) {
       result = 'forbidden';
     } else if (this.similarity.isSimilar(wordDoc.text, dto.guessText)) {
       result = 'correct';
     }
 
-    const map = { correct: +1, skip: 0, forbidden: -1 } as const;
-    const delta = map[result];
+    const delta = { correct: +1, skip: 0, forbidden: -1 }[result];
 
-    if (delta !== 0) {
-      const ok = await this.gameModel.updateOne(
-        {
-          _id: game._id,
-          'teams._id': new Types.ObjectId(dto.teamId), // CHANGED: positional on _id
-          isFinished: false,
-        },
-        { $inc: { 'teams.$.score': delta } },
-      );
-      if (ok.matchedCount === 0) {
-        throw new NotFoundException('Failed to update team score');
-      }
-    }
+    const nextWord =
+      result === 'correct' || result === 'forbidden'
+        ? await this.words.findRandom(String(game._id)).catch(() => null)
+        : null;
 
     // public event
     this.realtime.wordResultSubmitted(roomId, {
@@ -364,46 +363,34 @@ export class GameService {
       round: game.currentRound,
       result,
       delta,
+      nextWord: nextWord ? nextWord.text : null,
     });
 
-    if (result !== 'forbidden') {
-      const next = await this.words
-        .findRandom(String(game._id))
-        .catch(() => null);
+    if (result === 'correct' || result === 'forbidden') {
       await this.gameModel.updateOne(
         { _id: game._id },
-        { $set: { 'turn.wordId': next?._id ?? null } },
+        { $set: { 'turn.wordId': nextWord?._id ?? null } },
       );
-      // return the next word privately to the caller
-      return {
-        result,
-        delta,
-        newScore: (await this.scoreboard(roomId)).teams.find(
-          (t) => t.id === dto.teamId,
-        )!.score,
-        currentWord: next
-          ? {
-              id: String(next._id),
-              text: next.text,
-              category: (next as any).category,
-            }
-          : null,
-      };
     }
 
-    // forbidden → clear word to force a new one next request
-    await this.gameModel.updateOne(
-      { _id: game._id },
-      { $set: { 'turn.wordId': null } },
-    );
+    const currentWordDoc =
+      result === 'correct' || result === 'forbidden' ? nextWord : wordDoc;
+
+    const newScore =
+      (await this.scoreboard(roomId)).teams.find((t) => t.id === dto.teamId)!
+        .score + delta;
 
     return {
       result,
       delta,
-      newScore: (await this.scoreboard(roomId)).teams.find(
-        (t) => t.id === dto.teamId,
-      )!.score,
-      currentWord: null,
+      newScore,
+      currentWord: currentWordDoc
+        ? {
+            id: String(currentWordDoc._id),
+            text: currentWordDoc.text,
+            category: (currentWordDoc as any).category,
+          }
+        : null,
     };
   }
 
@@ -489,7 +476,7 @@ export class GameService {
 
     await this.roomModel.updateOne(
       { _id: room._id },
-      { $set: { phase: 'finished', activeGameId: null } },
+      { $set: { phase: 'finished' } },
     );
 
     const fresh = await this.gameModel.findById(game._id).lean<GameLean>();

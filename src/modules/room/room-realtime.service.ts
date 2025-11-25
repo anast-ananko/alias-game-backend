@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { Server } from 'socket.io';
 import { SOCKET_EVENTS } from '../../shared/socket/socket-events';
+import { Word } from '../../infra/database/schemas/word.schema';
 
 @Injectable()
 export class RoomRealtimeService {
@@ -39,6 +40,7 @@ export class RoomRealtimeService {
       endsAt: string;
       round: number;
       describerUserId: string;
+      word: Word | null;
     },
   ) {
     this.to(roomId).emit(SOCKET_EVENTS.TURN_STARTED, payload);
@@ -75,6 +77,7 @@ export class RoomRealtimeService {
       delta: number;
       wordText?: string;
       guessText?: string;
+      nextWord: string | null;
     },
   ) {
     this.to(roomId).emit(SOCKET_EVENTS.WORD_RESULT_SUBMITTED, payload);
